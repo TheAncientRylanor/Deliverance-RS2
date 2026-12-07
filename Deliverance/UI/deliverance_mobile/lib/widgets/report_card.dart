@@ -146,7 +146,7 @@ class ReportCard extends StatelessWidget {
                               ),
                               Expanded(
                                 child: Text(
-                                  "Date sent: ${DateFormat('yyyy-MM-dd').format(report.dateReported)}",
+                                  "Date sent: ${DateFormat('dd.MM.yyyy').format(report.dateReported)}",
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(fontWeight: FontWeight(100)),
                                   overflow: TextOverflow.ellipsis,

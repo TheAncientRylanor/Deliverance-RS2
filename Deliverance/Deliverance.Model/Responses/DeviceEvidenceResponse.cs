@@ -4,7 +4,7 @@ namespace Deliverance.Model.Responses
 {
     public class DeviceEvidenceResponse
     {
-        public DeviceRecommendationResponse Recommendation { get; set; } = new();
+        public DeviceRecommendationResponse? Recommendation { get; set; }
         public List<DeviceEvidenceLogResponse> Logs { get; set; } = new();
         public List<DeviceEvidenceReportResponse> Reports { get; set; } = new();
     }

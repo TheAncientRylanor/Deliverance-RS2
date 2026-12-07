@@ -14,7 +14,8 @@ public class User
 
     [Required]
     public string FirstName { get; set; } = string.Empty;
-    public string? LastName { get; set; }
+    [Required]
+    public string LastName { get; set; } = string.Empty;
 
 
     public RoleEnum? RoleId { get; set; }

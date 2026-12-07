@@ -204,12 +204,31 @@ namespace Deliverance.Services
             base.MapUpdateRequestToEntity(request, entity);
         }
 
+        public override Task<PageResult<ChatBotMessageResponse>> GetAllAsync(ChatBotMessageSearchObject? search = null,
+            Guid userId = default, bool isAdmin = false)
+        {
+            return base.GetAllAsync(search, userId, isAdmin: false);
+        }
+
+        public override Task<ChatBotMessageResponse> GetByIdAsync(int id, Guid userId, bool isAdmin = false)
+        {
+            return base.GetByIdAsync(id, userId, isAdmin: false);
+        }
+
+        public override Task<ChatBotMessageResponse> UpdateAsync(int id, ChatBotMessageUpdateRequest request,
+            Guid userId, bool isAdmin = false)
+        {
+            return base.UpdateAsync(id, request, userId, isAdmin: false);
+        }
+
+        public override Task DeleteAsync(int id, Guid userId, bool isAdmin = false)
+        {
+            return base.DeleteAsync(id, userId, isAdmin: false);
+        }
+
         protected override IQueryable<ChatBotMessage> ApplyFilters(IQueryable<ChatBotMessage> query, ChatBotMessageSearchObject? search, Guid userId, bool isAdmin = false)
         {
-            if (!isAdmin)
-            {
-                query = query.Where(x => x.UserUUID == userId);
-            }
+            query = query.Where(x => x.UserUUID == userId);
 
             if (search != null)
             {
@@ -317,14 +336,21 @@ namespace Deliverance.Services
         private async Task<string> BuildDevicePromptAsync(int deviceId, bool isAdmin)
         {
             var evidence = await _recommendationService.GetDeviceEvidenceAsync(deviceId, isAdmin);
-            var device = evidence.Recommendation;
+            var prediction = evidence.Recommendation;
+            var device = await _dbContext.Devices
+                .AsNoTracking()
+                .Where(x => x.Id == deviceId)
+                .Select(x => new { x.Name, x.OfficeName })
+                .FirstAsync();
 
             var prompt = new StringBuilder();
             prompt.AppendLine(DeviceInstructions);
             prompt.AppendLine();
-            prompt.AppendLine($"Device: {device.DeviceName} (office: {device.OfficeName}).");
-            prompt.AppendLine($"Prediction: {device.NeedsFixProbability:P0} risk of a problem in the next 14 days, " +
-                $"most likely type: {device.LikelyIssue}.");
+            prompt.AppendLine($"Device: {device.Name} (office: {device.OfficeName}).");
+            prompt.AppendLine(prediction is null
+                ? "Prediction: not available yet, because there is not enough report history to train the model."
+                : $"Prediction: {prediction.NeedsFixProbability:P0} risk of a problem in the next 14 days, " +
+                  $"most likely type: {prediction.LikelyIssue}.");
 
             prompt.AppendLine();
             prompt.AppendLine("Logs from the last 7 days, most frequent first:");

@@ -12,18 +12,18 @@ class OfficeProvider extends BaseProvider<Office> {
     return Office.fromJson(data);
   }
 
-  Future<List<Office>> getAll() async {
+  Future<List<Office>> getAll({String? name}) async {
     const pageSize = 100;
     final offices = <Office>[];
     var page = 1;
     while (true) {
-      final result = await get(
-        filter: BaseSearchObject(
-          page: page,
-          pageSize: pageSize,
-          sortBy: 'Id',
-        ).toJson(),
-      );
+      final filter = BaseSearchObject(
+        page: page,
+        pageSize: pageSize,
+        sortBy: 'Id',
+      ).toJson();
+      if (name != null && name.isNotEmpty) filter['Name'] = name;
+      final result = await get(filter: filter);
       final items = result.items ?? [];
       offices.addAll(items);
       final total = result.totalCount ?? offices.length;

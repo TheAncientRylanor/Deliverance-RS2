@@ -217,9 +217,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddAuthorization(options =>
+{
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .Build());
+        .Build();
+    options.AddPolicy(AuthorizationPolicies.Admin, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => context.User.IsAdmin()));
+});
 
 
 builder.Services.AddEndpointsApiExplorer();
