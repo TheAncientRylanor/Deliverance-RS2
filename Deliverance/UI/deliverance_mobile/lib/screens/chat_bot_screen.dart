@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:deliverance_mobile/models/chat_bot_message.dart';
+import 'package:deliverance_mobile/models/chat_bot_status.dart';
 import 'package:deliverance_mobile/models/conversation.dart';
 import 'package:deliverance_mobile/providers/chat_bot_provider.dart';
 import 'package:deliverance_mobile/utils/api_client_exception.dart';
@@ -29,7 +32,13 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
   bool _isLoadingMore = false;
   bool _hasMore = false;
 
+  static const _statusRefresh = Duration(seconds: 5);
+  ChatBotStatusInfo? _status;
+  Timer? _statusTimer;
+
   bool get _isOpeningConversation => _isLoadingMore && _chatBotList.isEmpty;
+  bool get _isReady => _status?.isReady == true;
+  bool get _canSend => _isReady && !_isSending && !_isOpeningConversation;
 
   @override
   void initState() {
@@ -37,6 +46,25 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
     _chatBotProvider = context.read<ChatBotProvider>();
     _scrollController.addListener(_loadMoreIfNeeded);
     _loadConversations();
+    _checkStatus();
+  }
+
+  Future<void> _checkStatus() async {
+    _statusTimer?.cancel();
+    ChatBotStatusInfo status;
+    try {
+      status = await _chatBotProvider.getStatus();
+    } on ApiClientException catch (e) {
+      status = ChatBotStatusInfo(
+        status: ChatBotStatus.starting,
+        message: e.message,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _status = status);
+    if (!status.isReady) {
+      _statusTimer = Timer(_statusRefresh, _checkStatus);
+    }
   }
 
   void _loadMoreIfNeeded() {
@@ -80,6 +108,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
 
   @override
   void dispose() {
+    _statusTimer?.cancel();
     _chatBotMessageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -144,7 +173,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
 
   Future<void> _send() async {
     final text = _chatBotMessageController.text.trim();
-    if (text.isEmpty || _isSending || _isOpeningConversation) return;
+    if (text.isEmpty || !_canSend) return;
 
     final userMessage = ChatBotMessage(
       id: 0,
@@ -188,6 +217,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
       });
       _chatBotMessageController.text = text;
       alertBox(context, "Error", e.message, mode: AlertBoxMode.ok);
+      _checkStatus();
     } finally {
       if (mounted) {
         setState(() {
@@ -195,6 +225,40 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
         });
       }
     }
+  }
+
+  Widget _buildStatusBanner(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = _status;
+    final isMissing = status?.status == ChatBotStatus.modelMissing;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.primary),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          if (isMissing)
+            Icon(Icons.error_outline, color: theme.colorScheme.primary)
+          else
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          Expanded(
+            child: Text(
+              status?.message ?? "Checking whether the assistant is ready...",
+              style: theme.textTheme.labelMedium,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -267,6 +331,7 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
                   },
                 ),
               ),
+              if (!_isReady) _buildStatusBanner(context),
               Padding(
                 padding: const EdgeInsets.only(
                   bottom: 100,
@@ -278,15 +343,13 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
                   maxLines: 5,
                   maxLength: FieldLimits.chatMessageMax,
                   suffixIcon: IconButton(
-                    onPressed: _isSending || _isOpeningConversation
-                        ? null
-                        : _send,
+                    onPressed: _canSend ? _send : null,
                     icon: Icon(
                       Icons.arrow_circle_right,
                       size: 40,
-                      color: _isSending || _isOpeningConversation
-                          ? Colors.grey
-                          : Theme.of(context).colorScheme.primary,
+                      color: _canSend
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.grey,
                     ),
                   ),
                 ),

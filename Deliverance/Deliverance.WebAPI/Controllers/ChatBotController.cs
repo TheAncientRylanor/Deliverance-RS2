@@ -20,6 +20,12 @@ namespace Deliverance.WebAPI.Controllers
             return await _chatBotService.InsertAsync(request, User.GetUserId(), User.IsAdmin());
         }
 
+        [HttpGet("Status")]
+        public async Task<ChatBotStatusResponse> GetStatus()
+        {
+            return await _chatBotService.GetStatusAsync();
+        }
+
         [HttpGet("Conversations")]
         public async Task<PageResult<ConversationResponse>> GetConversations([FromQuery] int? page, [FromQuery] int? pageSize)
         {

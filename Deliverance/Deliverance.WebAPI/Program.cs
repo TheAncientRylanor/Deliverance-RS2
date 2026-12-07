@@ -106,6 +106,7 @@ builder.Services.AddSingleton<IReportEventPublisher>(sp => sp.GetRequiredService
 builder.Services.AddSingleton<RabbitMqReportEventSender>();
 builder.Services.AddHostedService<ReportEventPublisherWorker>();
 builder.Services.AddHostedService<ReportStatisticsConsumer>();
+builder.Services.AddHostedService<ChatBotModelLoader>();
 builder.Services.AddScoped<IValidator<UserInsertRequest>, UserInsertValidator>();
 builder.Services.AddScoped<IValidator<UserUpdateRequest>, UserUpdateValidator>();
 builder.Services.AddScoped<IValidator<UserPasswordChangeRequest>, UserPasswordChangeValidator>();

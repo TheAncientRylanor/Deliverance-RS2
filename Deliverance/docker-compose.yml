@@ -47,6 +47,12 @@ services:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE}
     ports:
       - "${OLLAMA_PORT}:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "show", "${OLLAMA_MODEL}"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
 
   api:
     build:

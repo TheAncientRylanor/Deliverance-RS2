@@ -4,9 +4,11 @@ using Deliverance.Model.Exceptions;
 using Deliverance.Model.Request;
 using Deliverance.Model.Responses;
 using Deliverance.Model.SearchObjects;
+using Deliverance.Services.Configuration;
 using Deliverance.Services.Database;
 using Deliverance.Services.Messaging;
 using Deliverance.Services.ReportStateMachine;
+using Deliverance.Services.Validators;
 using FluentValidation;
 using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
@@ -20,14 +22,16 @@ namespace Deliverance.Services
         private readonly IReportEventPublisher _reportEventPublisher;
         private readonly IValidator<ReportClearRequest> _clearValidator;
         private readonly INotificationService _notificationService;
+        private readonly DisplayTimeZone _displayTimeZone;
 
         public ReportService(DeliveranceDbContext dbContext, IMapper mapper,
             IValidator<ReportInsertRequest> insertValidator, IValidator<ReportUpdateRequest> updateValidator,
             IValidator<ReportClearRequest> clearValidator,
             BaseReportState reportState, IReportEventPublisher reportEventPublisher,
-            INotificationService notificationService)
+            INotificationService notificationService, DisplayTimeZone displayTimeZone)
             : base(dbContext, mapper, insertValidator, updateValidator)
         {
+            _displayTimeZone = displayTimeZone;
             _reportState = reportState;
             _reportEventPublisher = reportEventPublisher;
             _clearValidator = clearValidator;
@@ -96,6 +100,22 @@ namespace Deliverance.Services
                 {
                     query = query.Where(x => x.OfficeReports.Any(officeReport =>
                         officeReport.DeviceReports.Any(deviceReport => deviceReport.DeviceId == search.DeviceId)));
+                }
+                if (search.IssueType != null)
+                {
+                    query = search.IssueType == IssueEnum.Both
+                        ? query.Where(x => x.IssueType == IssueEnum.Both)
+                        : query.Where(x => x.IssueType == search.IssueType || x.IssueType == IssueEnum.Both);
+                }
+                if (search.DateFrom != null)
+                {
+                    var fromUtc = _displayTimeZone.ToUtc(search.DateFrom.Value.Date);
+                    query = query.Where(x => x.DateReported >= fromUtc);
+                }
+                if (search.DateTo != null)
+                {
+                    var toUtc = _displayTimeZone.ToUtc(search.DateTo.Value.Date.AddDays(1));
+                    query = query.Where(x => x.DateReported < toUtc);
                 }
                 if (search.UserId != null && Guid.TryParse(search.UserId, out Guid id))
                 {
@@ -177,6 +197,7 @@ namespace Deliverance.Services
 
             if (status is nameof(DraftReportState) or nameof(UnseenReportState))
             {
+                request.IsDraft = status == nameof(DraftReportState) && request.IsDraft;
                 await _updateValidator.ValidateAndThrowAsync(request);
                 await EnsureReportCanBeSavedAsync(
                     request.OfficeReports.Select(o => (o.OfficeId, o.DeviceReports.Select(d => d.DeviceId))),
@@ -255,7 +276,8 @@ namespace Deliverance.Services
             var existingOfficeCount = await _dbContext.Offices.CountAsync(o => officeIds.Contains(o.Id));
             if (existingOfficeCount != officeIds.Count)
             {
-                throw new BusinessException("One of the selected offices no longer exists. Reload the offices and choose again.");
+                throw FieldRules.FieldError(nameof(ReportUpdateRequest.OfficeReports),
+                    "One of the selected offices no longer exists. Reload the offices and choose again.");
             }
 
             var devices = await _dbContext.Devices
@@ -264,21 +286,24 @@ namespace Deliverance.Services
                 .ToDictionaryAsync(d => d.Id);
             if (devices.Count != deviceIds.Count)
             {
-                throw new BusinessException("One of the selected devices no longer exists. Reload the office and choose again.");
+                throw FieldRules.FieldError(nameof(ReportUpdateRequest.OfficeReports),
+                    "One of the selected devices no longer exists. Reload the office and choose again.");
             }
             foreach (var (officeId, officeDeviceIds) in offices)
             {
                 var misplaced = officeDeviceIds.Select(id => devices[id]).FirstOrDefault(d => d.OfficeId != officeId);
                 if (misplaced != null)
                 {
-                    throw new BusinessException($"{misplaced.Name} is not in the office it was reported under. Pick it from its own office.");
+                    throw FieldRules.FieldError(nameof(ReportUpdateRequest.OfficeReports),
+                        $"{misplaced.Name} is not in the office it was reported under. Pick it from its own office.");
                 }
             }
 
             var existingOccurrenceCount = await _dbContext.Occurrences.CountAsync(o => occurrenceIds.Contains(o.Id));
             if (existingOccurrenceCount != occurrenceIds.Count)
             {
-                throw new BusinessException("One of the answered questions no longer exists. Reload the report and answer again.");
+                throw FieldRules.FieldError(nameof(ReportUpdateRequest.ReportOccurrences),
+                    "One of the answered questions no longer exists. Reload the report and answer again.");
             }
 
             if (isSending && deviceIds.Count > 0)
@@ -293,7 +318,7 @@ namespace Deliverance.Services
                     .FirstOrDefaultAsync();
                 if (duplicate != null)
                 {
-                    throw new BusinessException(
+                    throw FieldRules.FieldError(nameof(ReportUpdateRequest.OfficeReports),
                         $"You already have an open report about {duplicate.DeviceName} (\"{duplicate.ReportName}\"). " +
                         "Wait until it is cleared, or save this one as a draft.");
                 }

@@ -3,6 +3,7 @@ import 'package:deliverance_mobile/models/issue_enum.dart';
 import 'package:deliverance_mobile/models/report.dart';
 import 'package:deliverance_mobile/providers/report_provider.dart';
 import 'package:deliverance_mobile/utils/api_client_exception.dart';
+import 'package:deliverance_mobile/utils/server_field_errors.dart';
 import 'package:deliverance_mobile/utils/util_widgets.dart';
 import 'package:deliverance_mobile/widgets/custom_buttons.dart';
 import 'package:deliverance_mobile/widgets/custom_toast.dart';
@@ -33,6 +34,7 @@ class _ReportScreenState extends State<ReportScreen> {
   final _locationKey = GlobalKey<FormState>();
   final _timeKey = GlobalKey<FormState>();
   final _detailsKey = GlobalKey<FormState>();
+  final ServerFieldErrors _serverErrors = ServerFieldErrors();
   List<OfficeReport> _officeReports = [];
   double _severity = 1.0;
   IssueEnum _issueType = IssueEnum.hardware;
@@ -147,6 +149,75 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
+  int? _stepForServerErrors() {
+    if (_serverErrors.errorFor('OfficeReports') != null) return 0;
+    if (_serverErrors.errorFor('DateReported') != null ||
+        _serverErrors.errorFor('ReportOccurrences') != null) {
+      return 1;
+    }
+    if (_serverErrors.errorFor('ReportName') != null ||
+        _serverErrors.errorFor('Detail') != null) {
+      return 2;
+    }
+    return null;
+  }
+
+  Future<void> _submitReport() async {
+    _serverErrors.clear();
+    if (!checkKeys()) {
+      final step = _firstInvalidStep();
+      if (step != null) setState(() => activeStep = step);
+      return;
+    }
+
+    final confirmed = await alertBox(
+      context,
+      _isSentReport ? "Save changes" : "Send report",
+      _isSentReport
+          ? "Save the changes to this report? An admin will see the updated version."
+          : "Send this report? An admin will review it.",
+    );
+    if (confirmed != true || !mounted) return;
+
+    final report = _buildReport(isDraft: false);
+    setState(() => _isSubmittingReport = true);
+    try {
+      final reportProvider = context.read<ReportProvider>();
+      if (_reportId == null) {
+        await reportProvider.insert(report.toJson());
+      } else {
+        await reportProvider.update(_reportId!, report.toJson());
+      }
+      if (!mounted) return;
+      showCustomToast(
+        context,
+        "Report \"${report.reportName}\" sent. An admin will review it.",
+        type: ToastType.success,
+      );
+      await _removeDraft();
+      await Future.delayed(const Duration(milliseconds: 200));
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ApiClientException catch (e) {
+      if (!mounted) return;
+      final step = _serverErrors.load(e) ? _stepForServerErrors() : null;
+      if (step == null) {
+        _serverErrors.clear();
+        alertBox(context, "Error", e.message, mode: AlertBoxMode.ok);
+        return;
+      }
+      setState(() => activeStep = step);
+      checkKeys();
+      showCustomToast(
+        context,
+        "Fix the highlighted field and send the report again.",
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmittingReport = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -215,6 +286,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     devicesController: _devicesController,
                     officeReports: _officeReports,
                     locationKey: _locationKey,
+                    serverErrors: _serverErrors,
                   ),
                   TimeStep(
                     onBack: () => setState(() => activeStep--),
@@ -226,6 +298,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     selectedOccurrence: _selectedOccurrences,
                     onDataChanged: updateTimeStep,
                     timeKey: _timeKey,
+                    serverErrors: _serverErrors,
                   ),
                   DetailsStep(
                     onBack: () => setState(() => activeStep--),
@@ -242,53 +315,11 @@ class _ReportScreenState extends State<ReportScreen> {
                     onIssueTypeChanged: (value) =>
                         setState(() => _issueType = value),
                     detailsKey: _detailsKey,
+                    serverErrors: _serverErrors,
                   ),
                   FinalStep(
                     onBack: () => setState(() => activeStep--),
-                    onSubmit: () async {
-                      if (checkKeys()) {
-                        final report = _buildReport(isDraft: false);
-                        setState(() => _isSubmittingReport = true);
-                        try {
-                          final reportProvider = context.read<ReportProvider>();
-                          if (_reportId == null) {
-                            await reportProvider.insert(report.toJson());
-                          } else {
-                            await reportProvider.update(
-                              _reportId!,
-                              report.toJson(),
-                            );
-                          }
-                          if (!context.mounted) return;
-                          showCustomToast(
-                            context,
-                            "Report \"${report.reportName}\" sent. An admin will review it.",
-                            type: ToastType.success,
-                          );
-                          await _removeDraft();
-                          await Future.delayed(
-                            const Duration(milliseconds: 200),
-                          );
-                          if (!context.mounted) return;
-                          Navigator.pop(context, true);
-                        } on ApiClientException catch (e) {
-                          if (!context.mounted) return;
-                          alertBox(
-                            context,
-                            "Error",
-                            e.message,
-                            mode: AlertBoxMode.ok,
-                          );
-                        } finally {
-                          if (mounted) {
-                            setState(() => _isSubmittingReport = false);
-                          }
-                        }
-                      } else {
-                        final step = _firstInvalidStep();
-                        if (step != null) setState(() => activeStep = step);
-                      }
-                    },
+                    onSubmit: _submitReport,
                     isSubmitting: _isSubmittingReport,
                     locationController: _locationController,
                     devicesController: TextEditingController(
