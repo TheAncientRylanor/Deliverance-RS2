@@ -196,6 +196,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   String get _trainingLabel {
     final training = _training;
     final trainedAt = training?.trainedAt;
+    if (training?.notEnoughHistory == true) {
+      return "Not enough report history to train the model yet";
+    }
     if (training == null || trainedAt == null) return "Model not trained yet";
     return "Model trained ${_trainedAgo(trainedAt)}${_accuracyText(training)}";
   }
@@ -225,6 +228,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
     final message =
         _criticalError ??
+        (_training?.notEnoughHistory == true
+            ? "Recommendations aren't available yet. They will appear once enough reports have been submitted."
+            : null) ??
         (_criticalDevices.isEmpty ? "No critical devices right now." : null);
     if (message != null) {
       return Text(message, style: theme.textTheme.labelMedium);
@@ -385,7 +391,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         : DateFormat('MMMM').format(_selectedDate!),
                   ),
                   const SizedBox(height: 40),
-                  Text("Extreme ends", style: theme.textTheme.displayLarge),
+                  Text(
+                    "Extreme ends - organization-wide totals",
+                    style: theme.textTheme.displayLarge,
+                  ),
+                  Text(
+                    "All-time totals across all locations. The Location and Time period filters apply only to the chart above.",
+                    style: theme.textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 10),
                   Column(
                     spacing: 20,
                     children: [
@@ -404,7 +418,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                           ),
                           _buildRowContainers(
                             theme,
-                            "Device with most reports",
+                            "Device with most reports (all locations)",
                             _reportStatistics?.deviceWithMostRep?.deviceName ??
                                 "-",
                             _reportCountLabel(
@@ -419,7 +433,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         children: [
                           _buildRowContainers(
                             theme,
-                            "User with most reports",
+                            "User with most reports (all locations)",
                             _reportStatistics?.userWithMostRep?.username ?? "-",
                             _reportCountLabel(
                               _reportStatistics?.userWithMostRep?.reportCount,
@@ -427,7 +441,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                           ),
                           _buildRowContainers(
                             theme,
-                            "Day with most reports",
+                            "Day with most reports (all locations)",
                             _busiestDayLabel,
                             "",
                           ),

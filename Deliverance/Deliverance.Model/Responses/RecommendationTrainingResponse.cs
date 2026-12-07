@@ -7,5 +7,6 @@ namespace Deliverance.Model.Responses
         public double? MicroAccuracy { get; set; }
         public double? MacroAccuracy { get; set; }
         public double? LogLoss { get; set; }
+        public bool NotEnoughHistory { get; set; }
     }
 }

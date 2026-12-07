@@ -156,7 +156,7 @@ namespace Deliverance.Services
                 {
                     new Claim(ClaimTypes.NameIdentifier, user.UUID.ToString()),
                     new Claim(ClaimTypes.GivenName, user.FirstName ?? string.Empty),
-                    new Claim(ClaimTypes.Surname, user.LastName ?? string.Empty),
+                    new Claim(ClaimTypes.Surname, user.LastName),
                     new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
                     new Claim(ClaimTypes.Role, user.RoleId.ToString() ?? "1"),
                     new Claim(ClaimsPrincipalExtensions.SessionIdClaim, sessionId.ToString()),

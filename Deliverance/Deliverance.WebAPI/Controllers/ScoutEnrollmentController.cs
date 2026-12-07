@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Deliverance.WebAPI.Controllers
 {
-    [Authorize]
+    [Authorize(Policy = AuthorizationPolicies.Admin)]
     [ApiController]
     [Route("[controller]")]
     public class ScoutEnrollmentController : ControllerBase

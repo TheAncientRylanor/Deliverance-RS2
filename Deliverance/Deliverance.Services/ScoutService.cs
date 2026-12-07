@@ -70,6 +70,10 @@ namespace Deliverance.Services
             }
 
             _mapper.Map(result, command);
+            if (command.Status == ScoutCommandStatusEnum.Completed && command.ExitCode != 0)
+            {
+                command.Status = ScoutCommandStatusEnum.Failed;
+            }
             if (result.Status != ScoutCommandStatusEnum.Running)
             {
                 command.CompletedAt = DateTime.UtcNow;

@@ -32,20 +32,22 @@ class DeviceRecommendation {
 }
 
 class DeviceEvidence {
-  final DeviceRecommendation recommendation;
+  final DeviceRecommendation? recommendation;
   final List<DeviceEvidenceLog> logs;
   final List<DeviceEvidenceReport> reports;
 
   DeviceEvidence({
-    required this.recommendation,
+    this.recommendation,
     required this.logs,
     required this.reports,
   });
 
   factory DeviceEvidence.fromJson(Map<String, dynamic> json) => DeviceEvidence(
-    recommendation: DeviceRecommendation.fromJson(
-      json['recommendation'] as Map<String, dynamic>,
-    ),
+    recommendation: json['recommendation'] == null
+        ? null
+        : DeviceRecommendation.fromJson(
+            json['recommendation'] as Map<String, dynamic>,
+          ),
     logs: (json['logs'] as List)
         .map((e) => DeviceEvidenceLog.fromJson(e as Map<String, dynamic>))
         .toList(),
@@ -106,13 +108,20 @@ class RecommendationTraining {
   final DateTime? trainedAt;
   final int? rows;
   final double? accuracy;
+  final bool notEnoughHistory;
 
-  RecommendationTraining({this.trainedAt, this.rows, this.accuracy});
+  RecommendationTraining({
+    this.trainedAt,
+    this.rows,
+    this.accuracy,
+    this.notEnoughHistory = false,
+  });
 
   factory RecommendationTraining.fromJson(Map<String, dynamic> json) =>
       RecommendationTraining(
         trainedAt: nullableDateFromJson(json['trainedAt'] as String?),
         rows: json['rows'] as int?,
         accuracy: (json['microAccuracy'] as num?)?.toDouble(),
+        notEnoughHistory: json['notEnoughHistory'] as bool? ?? false,
       );
 }

@@ -90,7 +90,9 @@ class ScoutCommandRunner {
       );
     }
     return ScoutCommandResult(
-      status: ScoutCommandStatus.completed,
+      status: exitCode == 0
+          ? ScoutCommandStatus.completed
+          : ScoutCommandStatus.failed,
       output: output.toString(),
       exitCode: exitCode,
     );

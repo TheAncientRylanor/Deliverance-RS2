@@ -6,6 +6,8 @@ import 'package:deliverance_desktop/utils/api_client_exception.dart';
 import 'package:deliverance_desktop/utils/util_widgets.dart';
 import 'package:deliverance_desktop/widgets/custom_buttons.dart';
 import 'package:deliverance_desktop/widgets/custom_drop_down.dart';
+import 'package:deliverance_desktop/widgets/custom_text_field.dart';
+import 'package:deliverance_desktop/widgets/custom_toast.dart';
 import 'package:deliverance_desktop/widgets/full_screen_office_map.dart';
 import 'package:deliverance_desktop/widgets/office_canvas.dart';
 import 'package:flutter/material.dart';
@@ -25,11 +27,22 @@ class _OfficesScreenState extends State<OfficesScreen> {
   int? selectedKey;
   bool isLoading = true;
   bool isLoadingOffice = false;
+  bool _isDeleting = false;
+  final _searchController = TextEditingController();
+  String? _nameFilter;
+  int _dropDownVersion = 0;
+
   @override
   void initState() {
     super.initState();
     isLoading = true;
     initValues();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void initValues() async {
@@ -39,12 +52,15 @@ class _OfficesScreenState extends State<OfficesScreen> {
 
   void loadValues() async {
     try {
-      final offices = await _officeProvider.getAll();
+      final offices = await _officeProvider.getAll(name: _nameFilter);
       _offices = Map.fromEntries(
         offices.map(
           (office) => MapEntry(office.id as int, office.name as String),
         ),
       );
+      if (selectedKey != null && !_offices.containsKey(selectedKey)) {
+        _clearSelection();
+      }
     } on ApiClientException catch (e) {
       if (!mounted) return;
       alertBoxMoveBack(context, "Error", e.message, onRetry: loadValues);
@@ -54,6 +70,48 @@ class _OfficesScreenState extends State<OfficesScreen> {
           isLoading = false;
         });
       }
+    }
+  }
+
+  void _clearSelection() {
+    selectedKey = null;
+    _selectedOffice = null;
+    _dropDownVersion++;
+  }
+
+  void _search(String value) {
+    final name = value.trim();
+    _nameFilter = name.isEmpty ? null : name;
+    loadValues();
+  }
+
+  Future<void> _deleteOffice() async {
+    final office = _selectedOffice;
+    if (office == null) return;
+    final confirmed = await alertBox(
+      context,
+      "Delete office",
+      "Delete ${office.name}? Its map and all of its devices will be removed. "
+          "This can't be undone.",
+      mode: AlertBoxMode.choice,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      await _officeProvider.remove(office.id!);
+      if (!mounted) return;
+      showCustomToast(
+        context,
+        "${office.name} was deleted.",
+        type: ToastType.success,
+      );
+      setState(_clearSelection);
+      loadValues();
+    } on ApiClientException catch (e) {
+      if (mounted) alertBox(context, "Can't delete office", e.message);
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
     }
   }
 
@@ -115,7 +173,22 @@ class _OfficesScreenState extends State<OfficesScreen> {
                       runAlignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.end,
                       children: [
+                        CustomTextField(
+                          controller: _searchController,
+                          width: 300,
+                          labelText: "Search offices by name",
+                          prefixIcon: Icon(Icons.search, size: 30),
+                          suffixIcon: IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              _search("");
+                            },
+                            icon: Icon(Icons.close, size: 30),
+                          ),
+                          onSubmited: _search,
+                        ),
                         CustomDropDown(
+                          key: ValueKey(_dropDownVersion),
                           items: _offices,
                           label: "Offices",
                           initialValue: selectedKey,
@@ -202,7 +275,16 @@ class _OfficesScreenState extends State<OfficesScreen> {
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
+                      spacing: 20,
                       children: [
+                        SecondaryButton(
+                          onPressed: _selectedOffice == null || _isDeleting
+                              ? null
+                              : _deleteOffice,
+                          isLoading: _isDeleting,
+                          label: "Delete",
+                          icon: Icon(Icons.delete, size: 25),
+                        ),
                         PrimaryButton(
                           onPressed: _selectedOffice == null
                               ? null

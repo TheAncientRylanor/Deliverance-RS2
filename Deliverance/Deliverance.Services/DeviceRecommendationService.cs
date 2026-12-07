@@ -24,6 +24,9 @@ public class DeviceRecommendationService : IDeviceRecommendationService
     private static readonly string TrainingInfoPath = Path.ChangeExtension(ModelPath, ".json");
 
     private const string ModelCacheKey = "recommendation:device-issue-model";
+    private const string NotEnoughHistoryMessage =
+        "Not enough report history to train the recommendation model yet. " +
+        "Recommendations will be available once more reports have been submitted.";
     private static readonly SemaphoreSlim ModelLock = new(1, 1);
     private static readonly MLContext _ml = new(seed: 1);
 
@@ -154,16 +157,30 @@ public class DeviceRecommendationService : IDeviceRecommendationService
         }
     }
 
-    private async Task<RecommendationTrainingResponse> TrainModelAsync()
+    private async Task<List<DeviceIssueInput>> BuildTrainingRowsAsync()
     {
         var devices = await _dbContext.Devices.AsNoTracking().ToListAsync();
         var (reports, logs) = await LoadHistoryAsync();
-        var rows = BuildTrainingRows(devices, reports, logs);
+        return BuildTrainingRows(devices, reports, logs);
+    }
 
+    private static bool HasEnoughHistory(List<DeviceIssueInput> rows)
+    {
         var labels = rows.Select(r => r.Label).Distinct().ToList();
-        if (labels.Count < 2 || !labels.Contains("None"))
+        return labels.Count >= 2 && labels.Contains("None");
+    }
+
+    private async Task<RecommendationTrainingResponse> TrainModelAsync()
+    {
+        return await TryTrainModelAsync() ?? throw new BusinessException(NotEnoughHistoryMessage);
+    }
+
+    private async Task<RecommendationTrainingResponse?> TryTrainModelAsync()
+    {
+        var rows = await BuildTrainingRowsAsync();
+        if (!HasEnoughHistory(rows))
         {
-            throw new BusinessException("Not enough report history to train the recommendation model.");
+            return null;
         }
 
         var data = _ml.Data.LoadFromEnumerable(rows);
@@ -205,13 +222,17 @@ public class DeviceRecommendationService : IDeviceRecommendationService
                 return saved;
             }
         }
+        if (File.Exists(ModelPath))
+        {
+            return new RecommendationTrainingResponse { TrainedAt = File.GetLastWriteTimeUtc(ModelPath) };
+        }
         return new RecommendationTrainingResponse
         {
-            TrainedAt = File.Exists(ModelPath) ? File.GetLastWriteTimeUtc(ModelPath) : null,
+            NotEnoughHistory = !HasEnoughHistory(await BuildTrainingRowsAsync()),
         };
     }
 
-    private async Task<ITransformer> GetModelAsync()
+    private async Task<ITransformer?> GetModelAsync()
     {
         if (_cache.TryGetValue(ModelCacheKey, out ITransformer? cached))
         {
@@ -229,8 +250,8 @@ public class DeviceRecommendationService : IDeviceRecommendationService
             {
                 return CacheModel(_ml.Model.Load(ModelPath, out _));
             }
-            await TrainModelAsync();
-            return _cache.Get<ITransformer>(ModelCacheKey)!;
+            var trained = await TryTrainModelAsync();
+            return trained is null ? null : _cache.Get<ITransformer>(ModelCacheKey);
         }
         finally
         {
@@ -246,6 +267,10 @@ public class DeviceRecommendationService : IDeviceRecommendationService
         EnsureAdmin(isAdmin);
         top = Math.Clamp(top, 1, 100);
         var model = await GetModelAsync();
+        if (model is null)
+        {
+            return [];
+        }
         var devices = await _dbContext.Devices.AsNoTracking().ToListAsync();
         var (reports, logs) = await LoadHistoryAsync();
         var now = DateTime.UtcNow;
@@ -262,6 +287,10 @@ public class DeviceRecommendationService : IDeviceRecommendationService
     {
         EnsureAdmin(isAdmin);
         var model = await GetModelAsync();
+        if (model is null)
+        {
+            return [];
+        }
         var devices = await _dbContext.Devices.AsNoTracking().ToListAsync();
         var (reports, logs) = await LoadHistoryAsync();
         return ScoreDevices(model, devices, DateTime.UtcNow, reports, logs);
@@ -280,7 +309,7 @@ public class DeviceRecommendationService : IDeviceRecommendationService
 
         return new DeviceEvidenceResponse
         {
-            Recommendation = ScoreDevices(model, [device], now, reports, logs).Single(),
+            Recommendation = model is null ? null : ScoreDevices(model, [device], now, reports, logs).Single(),
             Logs = GetRecentLogs(deviceId, now, logs)
                 .Take(RecentLogsLimit)
                 .Select(l => new DeviceEvidenceLogResponse { DateLogged = l.Date, Log = l.Text ?? string.Empty })
