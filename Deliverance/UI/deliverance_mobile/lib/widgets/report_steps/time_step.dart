@@ -5,6 +5,7 @@ import 'package:deliverance_mobile/utils/api_client_exception.dart';
 import 'package:deliverance_mobile/utils/util_widgets.dart';
 import 'package:deliverance_mobile/widgets/custom_date_time_picker.dart';
 import 'package:deliverance_mobile/widgets/custom_text_field.dart';
+import 'package:deliverance_mobile/utils/server_field_errors.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -17,8 +18,10 @@ class TimeStep extends StatefulWidget {
   final ValueChanged<List<ReportOccurrence>> onDataChanged;
   final List<ReportOccurrence> selectedOccurrence;
   final GlobalKey<FormState> timeKey;
+  final ServerFieldErrors serverErrors;
   const TimeStep({
     required this.timeKey,
+    required this.serverErrors,
     super.key,
     this.onBack,
     this.onNext,
@@ -49,18 +52,15 @@ class _TimeStepState extends State<TimeStep> {
   Future<void> loadValues() async {
     isLoading = true;
     try {
-      var result = await _occurrenceProvider.get();
-      if (result.items != null) {
-        mapOccurrences(
-          result.items!
-              .map(
-                (x) =>
-                    ReportOccurrence(occurrenceId: x.id, question: x.question),
-              )
-              .toList(),
-        );
-        _currentQuestionIndex = 0;
-      }
+      final occurrences = await _occurrenceProvider.getAll();
+      mapOccurrences(
+        occurrences
+            .map(
+              (x) => ReportOccurrence(occurrenceId: x.id, question: x.question),
+            )
+            .toList(),
+      );
+      _currentQuestionIndex = 0;
       if (!mounted) return;
       setState(() {
         isLoading = false;
@@ -128,6 +128,7 @@ class _TimeStepState extends State<TimeStep> {
           : "Answer at least one of the occurrence questions";
     });
     if (isFormValid && hasAnswer) {
+      widget.serverErrors.clearField('ReportOccurrences');
       widget.onNext?.call();
     }
   }
@@ -154,7 +155,10 @@ class _TimeStepState extends State<TimeStep> {
                       textStyle: Theme.of(context).textTheme.titleSmall,
                       readOnly: true,
                       onTap: () => _selectDate(context),
-                      validator: _validateDate,
+                      validator: widget.serverErrors.wrapUntilChanged(
+                        'DateReported',
+                        _validateDate,
+                      ),
                     ),
                     const SizedBox(height: 50),
                     Text(
@@ -280,9 +284,12 @@ class _TimeStepState extends State<TimeStep> {
                         ),
                       ],
                     ),
-                    if (_occurrenceError != null)
+                    if (_occurrenceError != null ||
+                        widget.serverErrors.errorFor('ReportOccurrences') !=
+                            null)
                       Text(
-                        _occurrenceError!,
+                        _occurrenceError ??
+                            widget.serverErrors.errorFor('ReportOccurrences')!,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.primary,
                           fontSize: 14.0,

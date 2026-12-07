@@ -11,5 +11,7 @@ namespace Deliverance.Services
         Task<ChatBotMessageResponse> InsertAsync(ChatBotMessageInsertRequest request, Guid userId, bool isAdmin);
         Task<PageResult<ConversationResponse>> GetConversationsAsync(Guid userId, int? page, int? pageSize);
         Task<List<ChatBotMessageResponse>> GetConversationMessagesAsync(int conversationId, Guid userId, int? beforeId, int take);
+        Task<ChatBotStatusResponse> GetStatusAsync();
+        Task<bool> LoadModelAsync(CancellationToken cancellationToken = default);
     }
 }

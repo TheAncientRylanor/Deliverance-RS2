@@ -6,6 +6,7 @@ import 'package:deliverance_mobile/widgets/custom_text_field.dart';
 import 'package:deliverance_mobile/widgets/help_button.dart';
 import 'package:deliverance_mobile/widgets/report_help_content.dart';
 import 'package:deliverance_mobile/utils/form_validators.dart';
+import 'package:deliverance_mobile/utils/server_field_errors.dart';
 import 'package:flutter/material.dart';
 
 class DetailsStep extends StatefulWidget {
@@ -18,9 +19,11 @@ class DetailsStep extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onNext;
   final GlobalKey<FormState> detailsKey;
+  final ServerFieldErrors serverErrors;
   const DetailsStep({
     super.key,
     required this.detailsKey,
+    required this.serverErrors,
     required this.title,
     required this.description,
     required this.severity,
@@ -75,7 +78,10 @@ class _DetailsStepState extends State<DetailsStep> {
                 textStyle: style,
                 controller: widget.title,
                 maxLength: FieldLimits.reportTitleMax,
-                validator: _validateTitle,
+                validator: widget.serverErrors.wrapUntilChanged(
+                  'ReportName',
+                  _validateTitle,
+                ),
               ),
               Column(
                 children: [
@@ -86,7 +92,10 @@ class _DetailsStepState extends State<DetailsStep> {
                     maxLines: 20,
                     maxLength: FieldLimits.reportDetailMax,
                     controller: widget.description,
-                    validator: _validateDescription,
+                    validator: widget.serverErrors.wrapUntilChanged(
+                      'Detail',
+                      _validateDescription,
+                    ),
                   ),
                   Text(
                     "Please describe the problem in detail",

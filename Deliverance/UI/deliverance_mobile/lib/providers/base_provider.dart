@@ -149,6 +149,29 @@ abstract class BaseProvider<T> extends ApiProvider {
     return result;
   }
 
+  Future<List<T>> getAll({Map<String, dynamic>? filter}) async {
+    const pageSize = 100;
+    final items = <T>[];
+    var page = 1;
+    while (true) {
+      final result = await get(
+        filter: {
+          ...?filter,
+          'Page': page,
+          'PageSize': pageSize,
+          'IncludeTotalCount': true,
+          'SortBy': 'Id',
+        },
+      );
+      final pageItems = result.items ?? [];
+      items.addAll(pageItems);
+      final total = result.totalCount ?? items.length;
+      if (pageItems.length < pageSize || items.length >= total) break;
+      page++;
+    }
+    return items;
+  }
+
   Future<T> insert(dynamic request) async {
     var url = "$_baseUrl$endpoint";
     var uri = Uri.parse(url);

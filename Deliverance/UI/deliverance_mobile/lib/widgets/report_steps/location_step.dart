@@ -4,6 +4,7 @@ import 'package:deliverance_mobile/providers/office_provider.dart';
 import 'package:deliverance_mobile/utils/api_client_exception.dart';
 import 'package:deliverance_mobile/utils/constants.dart';
 import 'package:deliverance_mobile/utils/util_widgets.dart';
+import 'package:deliverance_mobile/utils/server_field_errors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
@@ -22,9 +23,11 @@ class LocationStep extends StatefulWidget {
   final TextEditingController devicesController;
   final List<OfficeReport> officeReports;
   final GlobalKey<FormState> locationKey;
+  final ServerFieldErrors serverErrors;
   const LocationStep({
     super.key,
     required this.locationKey,
+    required this.serverErrors,
     this.onBack,
     this.onNext,
     required this.locationController,
@@ -85,14 +88,14 @@ class _LocationStepState extends State<LocationStep> {
 
   Future<void> initValues() async {
     try {
-      final allOffices = _officeProvider.get();
+      final allOffices = _officeProvider.getAll();
       final selected = _fetchOfficesByIds(_selectedOfficeIds);
       await Future.wait([allOffices, selected]);
-      final result = await allOffices;
+      final offices = await allOffices;
       final selectedOffices = await selected;
-      if (result.items != null && result.items!.isNotEmpty) {
+      if (offices.isNotEmpty) {
         _offices = {
-          for (final office in result.items!)
+          for (final office in offices)
             if (office.id != null) office.id!: office.name ?? '',
         };
       }
@@ -122,6 +125,7 @@ class _LocationStepState extends State<LocationStep> {
     final errors = _validationErrors();
     setState(() => _locationError = errors.isEmpty ? null : errors.first);
     if (isFormValid && errors.isEmpty) {
+      widget.serverErrors.clearField('OfficeReports');
       widget.onNext?.call();
     }
   }
@@ -274,9 +278,11 @@ class _LocationStepState extends State<LocationStep> {
                         onOfficeSelectionChanged(values);
                       },
                     ),
-                    if (_locationError != null)
+                    if (_locationError != null ||
+                        widget.serverErrors.errorFor('OfficeReports') != null)
                       Text(
-                        _locationError!,
+                        _locationError ??
+                            widget.serverErrors.errorFor('OfficeReports')!,
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.primary,
                           fontSize: 14.0,

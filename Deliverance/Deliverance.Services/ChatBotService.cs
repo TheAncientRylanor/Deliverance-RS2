@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using Deliverance.Model.Enums;
 using Deliverance.Model.Exceptions;
 using Deliverance.Model.Request;
 using Deliverance.Model.Responses;
@@ -52,6 +54,9 @@ namespace Deliverance.Services
             - Answer in the same language as the administrator.
             - Keep answers under 200 words.
             """;
+
+        private static readonly TimeSpan StatusTimeout = TimeSpan.FromSeconds(5);
+        private static int _isLoadingModel;
 
         private readonly HttpClient _httpClient;
         private readonly string _model;
@@ -248,6 +253,63 @@ namespace Deliverance.Services
             return query;
         }
 
+        public async Task<ChatBotStatusResponse> GetStatusAsync()
+        {
+            using var timeout = new CancellationTokenSource(StatusTimeout);
+            try
+            {
+                var installed = await _httpClient.GetFromJsonAsync<OllamaModelList>("api/tags", timeout.Token);
+                if (!ContainsModel(installed))
+                {
+                    return Status(ChatBotStatusEnum.ModelMissing,
+                        $"The assistant model {_model} is not installed on the server, so the assistant can't answer.");
+                }
+
+                var loaded = await _httpClient.GetFromJsonAsync<OllamaModelList>("api/ps", timeout.Token);
+                if (ContainsModel(loaded))
+                {
+                    return Status(ChatBotStatusEnum.Ready, "The assistant is ready.");
+                }
+
+                _ = LoadModelAsync();
+                return Status(ChatBotStatusEnum.Loading,
+                    "The assistant is loading its language model. This can take a minute or two.");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                return Status(ChatBotStatusEnum.Starting,
+                    "The assistant service is still starting. It will be available shortly.");
+            }
+        }
+
+        public async Task<bool> LoadModelAsync(CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Exchange(ref _isLoadingModel, 1) == 1)
+            {
+                return false;
+            }
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("api/generate",
+                    new OllamaLoadRequest(_model, false), cancellationToken);
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                return false;
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _isLoadingModel, 0);
+            }
+        }
+
+        private bool ContainsModel(OllamaModelList? list)
+            => list?.Models?.Any(m => m.Name == _model || m.Name == $"{_model}:latest") == true;
+
+        private static ChatBotStatusResponse Status(ChatBotStatusEnum status, string message)
+            => new() { Status = status, Message = message };
+
         private async Task<string> AskModelAsync(string systemPrompt, List<ChatBotMessage> history, string content)
         {
             var messages = new List<OllamaMessage>
@@ -274,7 +336,7 @@ namespace Deliverance.Services
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
-                throw new BusinessException("The assistant is currently unavailable. Please try again later.");
+                throw new BusinessException("The assistant isn't ready yet. It may still be loading its model, so try again in a minute.");
             }
 
             var reply = response?.Message?.Content?.Trim();
@@ -401,5 +463,11 @@ namespace Deliverance.Services
         private record OllamaChatRequest(string Model, List<OllamaMessage> Messages, bool Stream, OllamaOptions Options);
 
         private record OllamaChatResponse(OllamaMessage? Message);
+
+        private record OllamaLoadRequest(string Model, bool Stream);
+
+        private record OllamaModelList(List<OllamaModel>? Models);
+
+        private record OllamaModel(string Name);
     }
 }

@@ -9,6 +9,7 @@ import 'package:deliverance_desktop/utils/util_widgets.dart';
 import 'package:deliverance_desktop/widgets/custom_paginator.dart';
 import 'package:deliverance_desktop/widgets/help_button.dart';
 import 'package:deliverance_desktop/widgets/report_card.dart';
+import 'package:deliverance_desktop/widgets/report_filters_bar.dart';
 import 'package:deliverance_desktop/widgets/search_sort_header.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -107,7 +108,12 @@ class _ReportsScreen extends State<ReportsScreen> {
                       initValues();
                     },
                   ),
-                  const SizedBox(height: 80),
+                  const SizedBox(height: 30),
+                  ReportFiltersBar(
+                    searchObject: _reportSearchObject,
+                    onChanged: initValues,
+                  ),
+                  const SizedBox(height: 50),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 40),
                     child: Wrap(
