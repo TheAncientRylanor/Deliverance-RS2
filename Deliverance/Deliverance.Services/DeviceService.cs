@@ -21,16 +21,19 @@ namespace Deliverance.Services
         private static readonly TimeSpan PingTimeout = TimeSpan.FromSeconds(2);
 
         private readonly IScoutNotifier _scoutNotifier;
+        private readonly IScoutConnectionTracker _scoutConnectionTracker;
         private readonly IValidator<ScoutCommandInsertRequest> _scoutCommandValidator;
         private readonly IScoutEnrollmentService _scoutEnrollmentService;
         public DeviceService(DeliveranceDbContext dbContext, IMapper mapper,
             IValidator<DeviceInsertRequest> insertValidator,
              IValidator<DeviceUpdateRequest> updateValidator,
              IValidator<ScoutCommandInsertRequest> scoutCommandValidator
-             , IScoutNotifier scoutNotifier, IScoutEnrollmentService scoutEnrollmentService)
+             , IScoutNotifier scoutNotifier, IScoutEnrollmentService scoutEnrollmentService,
+             IScoutConnectionTracker scoutConnectionTracker)
             : base(dbContext, mapper, insertValidator, updateValidator)
         {
             _scoutNotifier = scoutNotifier;
+            _scoutConnectionTracker = scoutConnectionTracker;
             _scoutCommandValidator = scoutCommandValidator;
             _scoutEnrollmentService = scoutEnrollmentService;
         }
@@ -285,22 +288,50 @@ namespace Deliverance.Services
             }
             await _scoutCommandValidator.ValidateAndThrowAsync(command);
 
+            var isConnected = _scoutConnectionTracker.IsConnected(device.Scout.Id);
+            var now = DateTime.UtcNow;
             var entity = new ScoutCommand
             {
                 ScoutId = device.Scout.Id,
                 ExecutionCommandId = command.ExecutionCommandId,
                 CommandText = command.CommandText,
-                Status = ScoutCommandStatusEnum.Pending,
+                Status = isConnected ? ScoutCommandStatusEnum.Pending : ScoutCommandStatusEnum.NotDelivered,
+                Output = isConnected
+                    ? null
+                    : $"The scout on {device.Name} is not connected, so the command was not delivered. " +
+                      "Send it again once the scout is back online.",
+                CompletedAt = isConnected ? null : now,
                 CreatedByUserUUID = userId,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = now,
             };
             _dbContext.ScoutCommands.Add(entity);
             await _dbContext.SaveChangesAsync();
 
             var response = _mapper.Map<ScoutCommandResponse>(entity);
             response.DeviceId = device.Id;
-            await _scoutNotifier.CommandSent(response);
+            if (isConnected)
+            {
+                await _scoutNotifier.CommandSent(response);
+            }
             return response;
+        }
+
+        public async Task<ScoutConnectionResponse> GetScoutConnectionAsync(int deviceId, bool isAdmin)
+        {
+            if (!isAdmin)
+            {
+                throw new ForbiddenException("Only admins can check if a scout is connected.");
+            }
+            var scoutId = await _dbContext.Devices
+                .Where(d => d.Id == deviceId)
+                .Select(d => new { ScoutId = d.Scout == null ? (int?)null : d.Scout.Id })
+                .FirstOrDefaultAsync()
+                ?? throw new NotFoundException($"Device with id {deviceId} was not found.");
+            return new ScoutConnectionResponse
+            {
+                DeviceId = deviceId,
+                IsConnected = scoutId.ScoutId is int id && _scoutConnectionTracker.IsConnected(id),
+            };
         }
     }
 }

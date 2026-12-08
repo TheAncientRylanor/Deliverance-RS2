@@ -25,8 +25,15 @@ namespace Deliverance.Model.Responses
 
         public DateTime? DateCleared { get; set; }
 
+        public ReportOutcomeEnum? Outcome { get; set; }
+
+        public string? ReportSeenBy { get; set; }
+
+        public DateTime? DateSeen { get; set; }
+
         public ICollection<OfficeReportResponse> OfficeReports { get; set; } = new List<OfficeReportResponse>();
         public ICollection<ReportOccurrenceResponse> ReportOccurrences { get; set; } = new List<ReportOccurrenceResponse>();
+        public ICollection<ReportStatusChangeResponse> StatusChanges { get; set; } = new List<ReportStatusChangeResponse>();
     }
 
     public class UserReportResponse

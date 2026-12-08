@@ -35,11 +35,19 @@ public class Report : IUserOwnedEntity
 
     public DateTime? DateCleared { get; set; }
 
+    public ReportOutcomeEnum? Outcome { get; set; }
+
+    public string? ReportSeenBy { get; set; }
+
+    public DateTime? DateSeen { get; set; }
+
     [ForeignKey("UserUUID")]
     public User? User { get; set; }
 
     public ICollection<OfficeReport> OfficeReports { get; set; } = new List<OfficeReport>();
 
     public ICollection<ReportOccurrence> ReportOccurrences { get; set; } = new List<ReportOccurrence>();
+
+    public ICollection<ReportStatusChange> StatusChanges { get; set; } = new List<ReportStatusChange>();
 
 }

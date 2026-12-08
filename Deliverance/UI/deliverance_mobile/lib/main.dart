@@ -2,6 +2,7 @@ import 'package:deliverance_mobile/layouts/global_last_screen.dart';
 import 'package:deliverance_mobile/layouts/master_screen.dart';
 import 'package:deliverance_mobile/providers/auth_provider.dart';
 import 'package:deliverance_mobile/providers/chat_bot_provider.dart';
+import 'package:deliverance_mobile/providers/notification_provider.dart';
 import 'package:deliverance_mobile/providers/contact_provider.dart';
 import 'package:deliverance_mobile/providers/occurrence_provider.dart';
 import 'package:deliverance_mobile/providers/office_provider.dart';
@@ -32,6 +33,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ReportProvider()),
         ChangeNotifierProvider(create: (_) => OccurrenceProvider()),
         ChangeNotifierProvider(create: (_) => ChatBotProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: const MyApp(),
     ),

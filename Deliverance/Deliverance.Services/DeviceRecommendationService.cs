@@ -14,6 +14,7 @@ namespace Deliverance.Services;
 public class DeviceRecommendationService : IDeviceRecommendationService
 {
     private const int HorizonDays = 14;
+    private const double TrainShareOfWeeks = 0.8;
     private const int RecentLogDays = 7;
     public const int RecentLogsLimit = 20;
     private const int EvidenceReportDays = 90;
@@ -124,6 +125,7 @@ public class DeviceRecommendationService : IDeviceRecommendationService
 
                 var row = BuildFeatures(device.Id, t, reports, logs);
                 row.Label = label;
+                row.SampleDate = t;
                 rows.Add(row);
             }
         }
@@ -186,11 +188,15 @@ public class DeviceRecommendationService : IDeviceRecommendationService
         var data = _ml.Data.LoadFromEnumerable(rows);
         var pipeline = BuildPipeline();
 
-        var cut = (int)(rows.Count * 0.8);
-        var trainSet = _ml.Data.LoadFromEnumerable(rows.Take(cut));
-        var testSet = _ml.Data.LoadFromEnumerable(rows.Skip(cut));
-        var metrics = _ml.MulticlassClassification.Evaluate(
-            pipeline.Fit(trainSet).Transform(testSet));
+        var (trainRows, testRows, testFrom) = SplitByDate(rows);
+        MulticlassClassificationMetrics? metrics = null;
+        if (trainRows.Count > 0 && testRows.Count > 0 && HasEnoughHistory(trainRows))
+        {
+            var trainSet = _ml.Data.LoadFromEnumerable(trainRows);
+            var testSet = _ml.Data.LoadFromEnumerable(testRows);
+            metrics = _ml.MulticlassClassification.Evaluate(
+                pipeline.Fit(trainSet).Transform(testSet));
+        }
 
         var model = pipeline.Fit(data);
         Directory.CreateDirectory(Path.GetDirectoryName(ModelPath)!);
@@ -201,12 +207,32 @@ public class DeviceRecommendationService : IDeviceRecommendationService
         {
             TrainedAt = DateTime.UtcNow,
             Rows = rows.Count,
-            MicroAccuracy = metrics.MicroAccuracy,
-            MacroAccuracy = metrics.MacroAccuracy,
-            LogLoss = metrics.LogLoss,
+            TrainRows = metrics is null ? null : trainRows.Count,
+            TestRows = metrics is null ? null : testRows.Count,
+            TestFrom = metrics is null ? null : testFrom,
+            MicroAccuracy = metrics?.MicroAccuracy,
+            MacroAccuracy = metrics?.MacroAccuracy,
+            LogLoss = metrics?.LogLoss,
         };
         await File.WriteAllTextAsync(TrainingInfoPath, JsonSerializer.Serialize(trainingInfo));
         return trainingInfo;
+    }
+
+    private static (List<DeviceIssueInput> Train, List<DeviceIssueInput> Test, DateTime? TestFrom) SplitByDate(
+        List<DeviceIssueInput> rows)
+    {
+        var sampleDates = rows.Select(r => r.SampleDate).Distinct().OrderBy(d => d).ToList();
+        if (sampleDates.Count < 2)
+        {
+            return ([], [], null);
+        }
+
+        var testFrom = sampleDates[(int)(sampleDates.Count * TrainShareOfWeeks)];
+        var trainUntil = testFrom.AddDays(-HorizonDays);
+        var train = rows.Where(r => r.SampleDate <= trainUntil).ToList();
+        var trainLabels = train.Select(r => r.Label).ToHashSet();
+        var test = rows.Where(r => r.SampleDate >= testFrom && trainLabels.Contains(r.Label)).ToList();
+        return (train, test, testFrom);
     }
 
     public async Task<RecommendationTrainingResponse> GetTrainingInfoAsync(bool isAdmin)

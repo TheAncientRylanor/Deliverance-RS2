@@ -1,5 +1,6 @@
 import 'package:deliverance_desktop/layouts/master_screen.dart';
 import 'package:deliverance_desktop/models/report.dart';
+import 'package:deliverance_desktop/models/report_outcome_enum.dart';
 import 'package:deliverance_desktop/models/report_state_enum.dart';
 import 'package:deliverance_desktop/models/severity_enum.dart';
 import 'package:deliverance_desktop/providers/selected_report_provider.dart';
@@ -15,6 +16,7 @@ class ReportCard extends StatefulWidget {
   final double width;
   final double height;
   final Report report;
+  final int? deviceId;
 
   const ReportCard({
     super.key,
@@ -22,6 +24,7 @@ class ReportCard extends StatefulWidget {
     this.width = 250,
     this.height = 320,
     required this.report,
+    this.deviceId,
   });
 
   @override
@@ -41,6 +44,12 @@ class _ReportCardState extends State<ReportCard> {
     final severity = widget.report.severity;
     if (severity == null) return '-';
     return SeverityEnum.fromValue(severity).label;
+  }
+
+  String get _deviceOutcomeLabel {
+    final deviceReport = widget.report.deviceReportFor(widget.deviceId);
+    return ReportOutcomeEnum.fromValue(deviceReport?.outcome)?.label ??
+        "Not decided";
   }
 
   bool getStatus() {
@@ -188,6 +197,13 @@ class _ReportCardState extends State<ReportCard> {
                                   'Severity:',
                                   _severityLabel,
                                 ),
+                                if (widget.deviceId != null)
+                                  _buildReportRow(
+                                    context,
+                                    Icons.task_alt,
+                                    'Device:',
+                                    _deviceOutcomeLabel,
+                                  ),
                               ],
                             ),
                           ),

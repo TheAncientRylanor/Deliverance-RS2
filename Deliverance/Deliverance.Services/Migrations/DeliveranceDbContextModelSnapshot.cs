@@ -316,9 +316,24 @@ namespace Deliverance.Services.Migrations
                     b.Property<int>("OfficeReportId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("Outcome")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("OutcomeAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("OutcomeByUserUUID")
+                        .HasColumnType("UNIQUEIDENTIFIER");
+
+                    b.Property<string>("OutcomeReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DeviceId");
+
+                    b.HasIndex("OutcomeByUserUUID");
 
                     b.HasIndex("OfficeReportId", "DeviceId")
                         .IsUnique();
@@ -403,6 +418,9 @@ namespace Deliverance.Services.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Question")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -415,26 +433,31 @@ namespace Deliverance.Services.Migrations
                         new
                         {
                             Id = 1,
+                            IsActive = true,
                             Question = "Have you encountered this problem before?"
                         },
                         new
                         {
                             Id = 2,
+                            IsActive = true,
                             Question = "Have you restarted the device?"
                         },
                         new
                         {
                             Id = 3,
+                            IsActive = true,
                             Question = "Is the device properly connected to power?"
                         },
                         new
                         {
                             Id = 4,
+                            IsActive = true,
                             Question = "Is the device connected to the network?"
                         },
                         new
                         {
                             Id = 5,
+                            IsActive = true,
                             Question = "Has anything changed recently (updates, settings, cables)?"
                         });
                 });
@@ -551,11 +574,17 @@ namespace Deliverance.Services.Migrations
                     b.Property<DateTime>("DateReported")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DateSeen")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Detail")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
                     b.Property<int?>("IssueType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Outcome")
                         .HasColumnType("int");
 
                     b.Property<string>("ReportClearedBy")
@@ -565,6 +594,9 @@ namespace Deliverance.Services.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ReportSeenBy")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int?>("Severity")
                         .HasColumnType("int");
@@ -667,6 +699,52 @@ namespace Deliverance.Services.Migrations
                     b.HasIndex("DateReported", "OfficeId");
 
                     b.ToTable("ReportStatistics");
+                });
+
+            modelBuilder.Entity("Deliverance.Services.Database.ReportStatusChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ChangedByUserUUID")
+                        .HasColumnType("UNIQUEIDENTIFIER");
+
+                    b.Property<int?>("DeviceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("Outcome")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ToStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserUUID");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("ReportId", "ChangedAt");
+
+                    b.ToTable("ReportStatusChanges");
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.Role", b =>
@@ -863,6 +941,9 @@ namespace Deliverance.Services.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1047,9 +1128,16 @@ namespace Deliverance.Services.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Deliverance.Services.Database.User", "OutcomeByUser")
+                        .WithMany()
+                        .HasForeignKey("OutcomeByUserUUID")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Device");
 
                     b.Navigation("OfficeReport");
+
+                    b.Navigation("OutcomeByUser");
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.Notification", b =>
@@ -1169,6 +1257,32 @@ namespace Deliverance.Services.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Deliverance.Services.Database.ReportStatusChange", b =>
+                {
+                    b.HasOne("Deliverance.Services.Database.User", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserUUID")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Deliverance.Services.Database.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Deliverance.Services.Database.Report", "Report")
+                        .WithMany("StatusChanges")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
+
+                    b.Navigation("Device");
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("Deliverance.Services.Database.Scout", b =>
                 {
                     b.HasOne("Deliverance.Services.Database.Device", "Device")
@@ -1277,6 +1391,8 @@ namespace Deliverance.Services.Migrations
                     b.Navigation("OfficeReports");
 
                     b.Navigation("ReportOccurrences");
+
+                    b.Navigation("StatusChanges");
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.Role", b =>

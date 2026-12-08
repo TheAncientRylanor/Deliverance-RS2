@@ -25,6 +25,7 @@ namespace Deliverance.Services.Database
         public DbSet<ReportOccurrence> ReportOccurrences { get; set; }
         public DbSet<Scout> Scouts { get; set; }
         public DbSet<Report> Reports { get; set; }
+        public DbSet<ReportStatusChange> ReportStatusChanges { get; set; }
         public DbSet<RefreshTokens> RefreshTokens { get; set; }
         public DbSet<ReportStatistics> ReportStatistics { get; set; }
         public DbSet<ExecutionCommand> ExecutionCommands { get; set; }

@@ -65,6 +65,28 @@ class AuthProvider extends ChangeNotifier {
     await _clearSession();
   }
 
+  Future<void> deleteAccount(String password) async {
+    final uri = Uri.parse("${_baseUrl}User/Me");
+    final body = jsonEncode({"password": password});
+
+    Future<http.Response> send() => http.delete(
+      uri,
+      headers: {
+        ...createHeaders(),
+        "Authorization": "Bearer ${_accesstoken ?? ''}",
+      },
+      body: body,
+    );
+
+    var response = await send();
+    if (response.statusCode == 401 && await refreshToken()) {
+      response = await send();
+    }
+
+    validateResponse(response);
+    await _clearSession();
+  }
+
   Future<void> logout() async {
     try {
       var response = await _postLogout();

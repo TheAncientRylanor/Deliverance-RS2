@@ -21,12 +21,13 @@ namespace Deliverance.Services
         private readonly BaseReportState _reportState;
         private readonly IReportEventPublisher _reportEventPublisher;
         private readonly IValidator<ReportClearRequest> _clearValidator;
+        private readonly IValidator<DeviceOutcomeRequest> _deviceOutcomeValidator;
         private readonly INotificationService _notificationService;
         private readonly DisplayTimeZone _displayTimeZone;
 
         public ReportService(DeliveranceDbContext dbContext, IMapper mapper,
             IValidator<ReportInsertRequest> insertValidator, IValidator<ReportUpdateRequest> updateValidator,
-            IValidator<ReportClearRequest> clearValidator,
+            IValidator<ReportClearRequest> clearValidator, IValidator<DeviceOutcomeRequest> deviceOutcomeValidator,
             BaseReportState reportState, IReportEventPublisher reportEventPublisher,
             INotificationService notificationService, DisplayTimeZone displayTimeZone)
             : base(dbContext, mapper, insertValidator, updateValidator)
@@ -35,6 +36,7 @@ namespace Deliverance.Services
             _reportState = reportState;
             _reportEventPublisher = reportEventPublisher;
             _clearValidator = clearValidator;
+            _deviceOutcomeValidator = deviceOutcomeValidator;
             _notificationService = notificationService;
         }
 
@@ -161,7 +163,14 @@ namespace Deliverance.Services
                     .ThenInclude(x => x.DeviceReports)
                     .ThenInclude(x => x.Device)
                 .Include(x => x.OfficeReports)
+                    .ThenInclude(x => x.DeviceReports)
+                    .ThenInclude(x => x.OutcomeByUser)
+                .Include(x => x.OfficeReports)
                     .ThenInclude(x => x.Office)
+                .Include(x => x.StatusChanges.OrderBy(c => c.ChangedAt).ThenBy(c => c.Id))
+                    .ThenInclude(x => x.ChangedByUser)
+                .Include(x => x.StatusChanges)
+                    .ThenInclude(x => x.Device)
                 .Include(x => x.User)
                 .AsSplitQuery();
         }
@@ -177,6 +186,13 @@ namespace Deliverance.Services
             var (inserted, notifications) = await _dbContext.InTransactionAsync(async () =>
             {
                 var inserted = await base.InsertAsync(request, userId);
+                _dbContext.ReportStatusChanges.Add(new ReportStatusChange
+                {
+                    ReportId = inserted.Id,
+                    ToStatus = inserted.Status,
+                    ChangedByUserUUID = userId,
+                    ChangedAt = DateTime.UtcNow,
+                });
                 var notifications = request.IsDraft
                     ? NoNotifications
                     : await AddReportSentNotificationsAsync(inserted, userId);
@@ -207,7 +223,7 @@ namespace Deliverance.Services
 
             var (result, notifications) = await _dbContext.InTransactionAsync(async () =>
             {
-                var result = await state.UpdateAsync(id, request);
+                var result = await state.UpdateAsync(id, request, userId);
                 var notifications = status == nameof(DraftReportState) && !request.IsDraft
                     ? await AddReportSentNotificationsAsync(result, userId)
                     : NoNotifications;
@@ -234,7 +250,7 @@ namespace Deliverance.Services
             var state = _reportState.GetReportState(entity.Status ?? nameof(DraftReportState));
             var (result, notifications) = await _dbContext.InTransactionAsync(async () =>
             {
-                var result = await state.SeenAsync(id, isAdmin);
+                var result = await state.SeenAsync(id, userId, isAdmin);
                 var notifications = await AddOwnerNotificationAsync(entity, userId, NotificationTypeEnum.ReportSeen,
                     "Report seen", $"An admin has seen your report \"{result.ReportName}\".");
                 await _dbContext.SaveChangesAsync();
@@ -261,6 +277,15 @@ namespace Deliverance.Services
 
             await _notificationService.PushAsync(notifications);
             await _reportEventPublisher.PublishAsync(new ReportChangedMessage { ReportId = id, Type = ChangeType.Updated });
+            return await GetByIdAsync(id, userId, isAdmin);
+        }
+
+        public async Task<ReportResponse> SetDeviceOutcomeAsync(int id, int deviceId, DeviceOutcomeRequest request, Guid userId, bool isAdmin = false)
+        {
+            await _deviceOutcomeValidator.ValidateAndThrowAsync(request);
+            var entity = await EnsureOwnedEntityAsync(id, userId, isAdmin);
+            var state = _reportState.GetReportState(entity.Status ?? nameof(DraftReportState));
+            await state.SetDeviceOutcomeAsync(id, deviceId, request, userId, isAdmin);
             return await GetByIdAsync(id, userId, isAdmin);
         }
 

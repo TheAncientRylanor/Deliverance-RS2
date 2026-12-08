@@ -7,5 +7,6 @@ namespace Deliverance.Model.Enums
         Completed = 3,
         Failed = 4,
         TimedOut = 5,
+        NotDelivered = 6,
     }
 }

@@ -11,6 +11,7 @@ Report _$ReportFromJson(Map<String, dynamic> json) => Report(
   reportClearedBy: json['reportClearedBy'] as String?,
   comment: json['comment'] as String?,
   dateCleared: nullableDateFromJson(json['dateCleared'] as String?),
+  outcome: json['outcome'] as int?,
   officeReports: (json['officeReports'] as List<dynamic>?)
       ?.map((e) => OfficeReport.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -32,6 +33,7 @@ Map<String, dynamic> _$ReportToJson(Report instance) => <String, dynamic>{
   'reportClearedBy': instance.reportClearedBy,
   'comment': instance.comment,
   'dateCleared': nullableDateToJson(instance.dateCleared),
+  'outcome': instance.outcome,
   'officeReports': instance.officeReports?.map((e) => e.toJson()).toList(),
   'reportOccurrences': instance.reportOccurrences
       ?.map((e) => e.toJson())

@@ -12,8 +12,8 @@ public class DraftReportState : BaseReportState
     {
     }
 
-    public override Task<ReportResponse> UpdateAsync(int id, ReportUpdateRequest request)
-        => ApplyUpdateAsync(id, request, request.IsDraft ? nameof(DraftReportState) : nameof(UnseenReportState));
+    public override Task<ReportResponse> UpdateAsync(int id, ReportUpdateRequest request, Guid userId)
+        => ApplyUpdateAsync(id, request, request.IsDraft ? nameof(DraftReportState) : nameof(UnseenReportState), userId);
 
     public override async Task DeleteAsync(int id)
     {

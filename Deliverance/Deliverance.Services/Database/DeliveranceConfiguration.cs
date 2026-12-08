@@ -129,6 +129,31 @@ namespace Deliverance.Services.Database
             .HasForeignKey(dr => dr.DeviceId)
             .OnDelete(DeleteBehavior.Restrict);
 
+            modelBuilder.Entity<DeviceReport>()
+            .HasOne(dr => dr.OutcomeByUser)
+            .WithMany()
+            .HasForeignKey(dr => dr.OutcomeByUserUUID)
+            .HasPrincipalKey(u => u.UUID)
+            .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<ReportStatusChange>(entity =>
+            {
+                entity.HasOne(c => c.Report)
+                    .WithMany(r => r.StatusChanges)
+                    .HasForeignKey(c => c.ReportId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(c => c.ChangedByUser)
+                    .WithMany()
+                    .HasForeignKey(c => c.ChangedByUserUUID)
+                    .HasPrincipalKey(u => u.UUID)
+                    .OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(c => c.Device)
+                    .WithMany()
+                    .HasForeignKey(c => c.DeviceId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                entity.HasIndex(c => new { c.ReportId, c.ChangedAt });
+            });
+
             modelBuilder.Entity<ChatBotMessage>()
             .HasOne(m => m.User)
             .WithMany(u => u.ChatBotMessages)

@@ -1,3 +1,5 @@
+using Microsoft.ML.Data;
+
 
 namespace Deliverance.Services
 {
@@ -15,6 +17,9 @@ namespace Deliverance.Services
         public string RecentLogs { get; set; } = string.Empty;
 
         public string Label { get; set; } = string.Empty;
+
+        [NoColumn]
+        public DateTime SampleDate { get; set; }
     }
 
     public class DeviceIssuePrediction

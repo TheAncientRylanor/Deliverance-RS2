@@ -1,3 +1,4 @@
+using Deliverance.Model.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -24,4 +25,15 @@ public class DeviceReport
 
     [ForeignKey("DeviceId")]
     public Device? Device { get; set; }
+
+    public ReportOutcomeEnum? Outcome { get; set; }
+
+    [MaxLength(1000)]
+    public string? OutcomeReason { get; set; }
+
+    public DateTime? OutcomeAt { get; set; }
+
+    public Guid? OutcomeByUserUUID { get; set; }
+
+    public User? OutcomeByUser { get; set; }
 }

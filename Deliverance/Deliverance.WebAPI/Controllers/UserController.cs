@@ -38,6 +38,13 @@ public class UserController : ControllerBase
         return await _service.UpdateUserAsync(id, request, User.GetUserId(), User.IsAdmin());
     }
 
+    [HttpDelete("Me")]
+    public async Task<IActionResult> DeleteOwnAccount([FromBody] UserDeleteRequest request)
+    {
+        await _service.DeleteOwnAccountAsync(request, User.GetUserId(), User.IsAdmin());
+        return NoContent();
+    }
+
     [HttpGet("{id:guid}/ProfileImage")]
     public async Task<IActionResult> GetProfileImage(Guid id)
     {

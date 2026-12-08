@@ -29,5 +29,19 @@ namespace Deliverance.WebAPI.Hubs
                 _logger.LogWarning(ex, "Could not push command {CommandId} to scout {ScoutId}", request.Id, request.ScoutId);
             }
         }
+
+        public async Task ScoutConnectionChanged(ScoutConnectionResponse connection)
+        {
+            try
+            {
+                await _hubContext.Clients
+                    .Group(DeviceHub.GroupName(connection.DeviceId))
+                    .SendAsync(DeviceHub.ScoutConnectionEvent, connection);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not push the scout connection state for device {DeviceId}", connection.DeviceId);
+            }
+        }
     }
 }

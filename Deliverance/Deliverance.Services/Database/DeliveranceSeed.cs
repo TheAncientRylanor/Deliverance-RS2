@@ -69,26 +69,31 @@ namespace Deliverance.Services.Database
                 {
                     Id = 1,
                     Question = "Have you encountered this problem before?",
+                    IsActive = true,
                 },
                 new
                 {
                     Id = 2,
                     Question = "Have you restarted the device?",
+                    IsActive = true,
                 },
                 new
                 {
                     Id = 3,
                     Question = "Is the device properly connected to power?",
+                    IsActive = true,
                 },
                 new
                 {
                     Id = 4,
                     Question = "Is the device connected to the network?",
+                    IsActive = true,
                 },
                 new
                 {
                     Id = 5,
                     Question = "Has anything changed recently (updates, settings, cables)?",
+                    IsActive = true,
                 }
                 );
         }

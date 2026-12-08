@@ -1,3 +1,5 @@
+using Deliverance.Model.Enums;
+
 namespace Deliverance.Model.Responses
 {
     public class DeviceReportsResponse
@@ -11,5 +13,10 @@ namespace Deliverance.Model.Responses
 
         public int DeviceId { get; set; }
         public string Name { get; set; } = string.Empty;
+
+        public ReportOutcomeEnum? Outcome { get; set; }
+        public string? OutcomeReason { get; set; }
+        public DateTime? OutcomeAt { get; set; }
+        public string? OutcomeBy { get; set; }
     }
 }

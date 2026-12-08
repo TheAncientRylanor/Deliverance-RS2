@@ -14,7 +14,8 @@ enum ScoutCommandStatus {
   running(2),
   completed(3),
   failed(4),
-  timedOut(5);
+  timedOut(5),
+  notDelivered(6);
 
   final int value;
   const ScoutCommandStatus(this.value);

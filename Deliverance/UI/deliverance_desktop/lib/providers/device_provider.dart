@@ -36,6 +36,16 @@ class DeviceProvider extends BaseProvider<Devices> {
     return DevicePingResult.fromJson(jsonDecode(response.body));
   }
 
+  Future<bool> isScoutConnected(int deviceId) async {
+    final response = await sendWithRetry(() async {
+      final uri = Uri.parse(
+        "${BaseProvider.baseUrl}$endpoint/$deviceId/ScoutConnection",
+      );
+      return await http.get(uri, headers: createHeaders());
+    });
+    return jsonDecode(response.body)['isConnected'] as bool;
+  }
+
   Future<void> setDisableScout(int deviceId) =>
       _setScoutState(deviceId, "Disable");
 

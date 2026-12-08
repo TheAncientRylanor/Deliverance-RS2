@@ -66,7 +66,7 @@ namespace Deliverance.Services
         {
             await _updateValidator.ValidateAndThrowAsync(request);
 
-            var entity = await this._dbContext.Set<TEntity>().FindAsync(id);
+            var entity = await LoadForUpdateAsync(id);
 
             if (entity == null)
                 throw new NotFoundException($"{typeof(TEntity).Name} with id {id} was not found.");
@@ -83,6 +83,9 @@ namespace Deliverance.Services
 
             return _mapper.Map<TResponse>(entity);
         }
+
+        protected virtual async Task<TEntity?> LoadForUpdateAsync(int id)
+            => await this._dbContext.Set<TEntity>().FindAsync(id);
 
         public virtual async Task DeleteAsync(int id, Guid userId, bool isAdmin = false)
         {

@@ -13,18 +13,22 @@ public class UnseenReportState : BaseReportState
     {
     }
 
-    public override async Task<ReportResponse> SeenAsync(int id, bool isAdmin = false)
+    public override async Task<ReportResponse> SeenAsync(int id, Guid adminId, bool isAdmin = false)
     {
         if (!isAdmin)
         {
             throw new ForbiddenException("Only an admin can mark a report as seen.");
         }
         var entity = await LoadReportAsync(id);
+        var seenAt = DateTime.UtcNow;
         entity.Status = nameof(SeenReportState);
+        entity.DateSeen = seenAt;
+        entity.ReportSeenBy = await GetUsernameAsync(adminId);
+        AddStatusChange(entity, nameof(UnseenReportState), nameof(SeenReportState), adminId, seenAt);
         await DbContext.SaveChangesAsync();
         return Mapper.Map<ReportResponse>(entity);
     }
 
-    public override Task<ReportResponse> UpdateAsync(int id, ReportUpdateRequest request)
-        => ApplyUpdateAsync(id, request, nameof(UnseenReportState));
+    public override Task<ReportResponse> UpdateAsync(int id, ReportUpdateRequest request, Guid userId)
+        => ApplyUpdateAsync(id, request, nameof(UnseenReportState), userId);
 }

@@ -18,8 +18,15 @@ class Report {
   final User? user;
   final String? reportClearedBy;
   final String? comment;
+  @JsonKey(fromJson: nullableDateFromJson, toJson: nullableDateToJson)
+  final DateTime? dateCleared;
+  final int? outcome;
+  final String? reportSeenBy;
+  @JsonKey(fromJson: nullableDateFromJson, toJson: nullableDateToJson)
+  final DateTime? dateSeen;
   final List<OfficeReport>? officeReports;
   final List<ReportOccurrence>? reportOccurrences;
+  final List<ReportStatusChange>? statusChanges;
 
   Report({
     this.id,
@@ -33,9 +40,24 @@ class Report {
     this.user,
     this.reportClearedBy,
     this.comment,
+    this.dateCleared,
+    this.outcome,
+    this.reportSeenBy,
+    this.dateSeen,
     this.officeReports,
     this.reportOccurrences,
+    this.statusChanges,
   });
+
+  DeviceReport? deviceReportFor(int? deviceId) {
+    for (final officeReport in officeReports ?? <OfficeReport>[]) {
+      for (final deviceReport
+          in officeReport.deviceReports ?? <DeviceReport>[]) {
+        if (deviceReport.deviceId == deviceId) return deviceReport;
+      }
+    }
+    return null;
+  }
 
   factory Report.fromJson(Map<String, dynamic> json) => _$ReportFromJson(json);
 
@@ -73,6 +95,12 @@ class DeviceReport {
   final String? detail;
   final int? officeReportId;
   final int? deviceId;
+  final String? name;
+  final int? outcome;
+  final String? outcomeReason;
+  @JsonKey(fromJson: nullableDateFromJson, toJson: nullableDateToJson)
+  final DateTime? outcomeAt;
+  final String? outcomeBy;
 
   DeviceReport({
     this.id,
@@ -80,6 +108,11 @@ class DeviceReport {
     this.detail,
     this.officeReportId,
     this.deviceId,
+    this.name,
+    this.outcome,
+    this.outcomeReason,
+    this.outcomeAt,
+    this.outcomeBy,
   });
 
   factory DeviceReport.fromJson(Map<String, dynamic> json) =>
@@ -99,4 +132,35 @@ class ReportOccurrence {
       _$ReportOccurrenceFromJson(json);
 
   Map<String, dynamic> toJson() => _$ReportOccurrenceToJson(this);
+}
+
+@JsonSerializable()
+class ReportStatusChange {
+  final int? id;
+  final String? fromStatus;
+  final String? toStatus;
+  final int? deviceId;
+  final String? deviceName;
+  final int? outcome;
+  final String? changedBy;
+  @JsonKey(fromJson: nullableDateFromJson, toJson: nullableDateToJson)
+  final DateTime? changedAt;
+  final String? reason;
+
+  ReportStatusChange({
+    this.id,
+    this.fromStatus,
+    this.toStatus,
+    this.deviceId,
+    this.deviceName,
+    this.outcome,
+    this.changedBy,
+    this.changedAt,
+    this.reason,
+  });
+
+  factory ReportStatusChange.fromJson(Map<String, dynamic> json) =>
+      _$ReportStatusChangeFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ReportStatusChangeToJson(this);
 }

@@ -10,6 +10,7 @@ public class DeviceHub : Hub
 {
     private readonly IDeviceService _deviceService;
     public const string CommandExecutedEvent = "CommandExecuted";
+    public const string ScoutConnectionEvent = "ScoutConnectionChanged";
 
     public DeviceHub(IDeviceService deviceService)
     {

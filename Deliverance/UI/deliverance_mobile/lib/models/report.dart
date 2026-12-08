@@ -17,6 +17,7 @@ class Report {
   final String? comment;
   @JsonKey(fromJson: nullableDateFromJson, toJson: nullableDateToJson)
   final DateTime? dateCleared;
+  final int? outcome;
   final List<OfficeReport>? officeReports;
   final List<ReportOccurrence>? reportOccurrences;
   final int? issueType;
@@ -32,6 +33,7 @@ class Report {
     this.reportClearedBy,
     this.comment,
     this.dateCleared,
+    this.outcome,
     this.officeReports,
     this.reportOccurrences,
     this.issueType,

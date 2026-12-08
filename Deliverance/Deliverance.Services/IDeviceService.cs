@@ -12,6 +12,7 @@ namespace Deliverance.Services
         Task<PageResult<DeviceEvidenceLogResponse>> GetRecentLogsAsync(int deviceId, bool isAdmin);
 
         Task<DevicePingResponse> PingAsync(int deviceId, bool isAdmin);
+        Task<ScoutConnectionResponse> GetScoutConnectionAsync(int deviceId, bool isAdmin);
 
         Task<ScoutCommandResponse> SendDeviceCommand(ScoutCommandInsertRequest command, Guid userId, bool isAdmin);
     }

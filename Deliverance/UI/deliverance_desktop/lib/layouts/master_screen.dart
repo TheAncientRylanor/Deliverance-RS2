@@ -8,6 +8,7 @@ import 'package:deliverance_desktop/providers/user_provider.dart';
 import 'package:deliverance_desktop/screens/home_screen.dart';
 import 'package:deliverance_desktop/screens/my_profile_screen.dart';
 import 'package:deliverance_desktop/screens/offices_screen.dart';
+import 'package:deliverance_desktop/screens/questions_screen.dart';
 import 'package:deliverance_desktop/screens/reports_history.dart';
 import 'package:deliverance_desktop/screens/reports_screen.dart';
 import 'package:deliverance_desktop/screens/single_report_screen.dart';
@@ -64,6 +65,8 @@ class _MasterScreenState extends State<MasterScreen> {
         );
       case 'users':
         return MasterScreen(title: "Users", child: const UserProfilesSceen());
+      case 'questions':
+        return MasterScreen(title: "Questions", child: const QuestionsScreen());
       case 'single report':
         final report = context.read<SelectedReportProvider>().report;
         if (report == null) {
@@ -379,6 +382,10 @@ class _MasterScreenState extends State<MasterScreen> {
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           title: _buildButtonClass(activeTitle, "Users"),
+        ),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          title: _buildButtonClass(activeTitle, "Questions"),
         ),
         if (widget.title == "Single user")
           Padding(
