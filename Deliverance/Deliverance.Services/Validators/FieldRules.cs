@@ -17,6 +17,7 @@ namespace Deliverance.Services.Validators
         public const int ReportDetailMaxLength = 255;
         public const int DeviceReportDetailMaxLength = 255;
         public const int CommentMaxLength = 1000;
+        public const int OccurrenceQuestionMaxLength = 200;
 
         public const string PhonePattern = @"^\+?[0-9\s\-()]{6,20}$";
         public const string PhoneMessage =
@@ -30,6 +31,12 @@ namespace Deliverance.Services.Validators
             => rule
                 .NotEmpty().WithMessage($"{label} is required")
                 .MaximumLength(PersonNameMaxLength).WithMessage($"{label} can have at most {PersonNameMaxLength} characters");
+
+        public static IRuleBuilderOptions<T, string?> OccurrenceQuestion<T>(this IRuleBuilder<T, string?> rule)
+            => rule
+                .Must(q => !string.IsNullOrWhiteSpace(q)).WithMessage("Question is required")
+                .MaximumLength(OccurrenceQuestionMaxLength)
+                .WithMessage($"Question can have at most {OccurrenceQuestionMaxLength} characters");
 
         public static IRuleBuilderOptions<T, string?> Username<T>(this IRuleBuilder<T, string?> rule)
             => rule

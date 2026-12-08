@@ -24,6 +24,7 @@ dependencies:
   multi_dropdown: ^3.2.2
   intl: ^0.20.3
   shared_preferences: ^2.5.5
+  signalr_netcore: ^1.4.4
 
 dev_dependencies:
   flutter_test:

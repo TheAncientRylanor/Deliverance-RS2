@@ -6,7 +6,13 @@ import 'package:flutter/material.dart';
 class ReportsChild extends StatefulWidget {
   final double? size;
   final SearchResult<Report> reportList;
-  const ReportsChild({super.key, this.size, required this.reportList});
+  final int? deviceId;
+  const ReportsChild({
+    super.key,
+    this.size,
+    required this.reportList,
+    this.deviceId,
+  });
 
   @override
   State<ReportsChild> createState() => _ReportsChildState();
@@ -57,7 +63,10 @@ class _ReportsChildState extends State<ReportsChild> {
             ),
             const SizedBox(width: 20),
             items.isNotEmpty
-                ? ReportCard(report: items[currentIndex])
+                ? ReportCard(
+                    report: items[currentIndex],
+                    deviceId: widget.deviceId,
+                  )
                 : const SizedBox(width: 50),
             const SizedBox(width: 20),
             IconButton(

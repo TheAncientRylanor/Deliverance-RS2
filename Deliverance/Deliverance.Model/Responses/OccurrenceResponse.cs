@@ -4,5 +4,6 @@ namespace Deliverance.Model.Responses
     {
         public int Id { get; set; }
         public string Question { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
     }
 }

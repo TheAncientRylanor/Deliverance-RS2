@@ -181,8 +181,13 @@ Training is triggered by an admin with `POST Recommendation/Train`, or automatic
 
 1. Load all devices, all non-draft device reports and all device logs.
 2. Build the weekly snapshot rows ([section 4](#4-turning-history-into-training-examples)).
-3. **Sanity check**: at least two different labels, one of them `None`. Otherwise the API returns a `400` with _"Not enough report history to train the recommendation model."_
-4. **Evaluate**: rows are in time order (oldest snapshot first), so the first 80 % train a temporary model and the **newest 20 % test it**. This is a time-based split: the model is tested on weeks it has never seen and that come after everything it learned from, which is how it will be used.
+3. **Sanity check**: at least two different labels, one of them `None`. Otherwise there isn't enough history yet. A manual `POST Recommendation/Train` returns a `400` saying so. When training was started automatically by a recommendation request, the request returns an empty list instead, and `GET Recommendation/Model` reports `notEnoughHistory: true` so the desktop can explain why. The next request tries again, so the model is trained as soon as there is enough data.
+4. **Evaluate** with a split by **snapshot date**, not by row position:
+   - The distinct weekly snapshot dates are sorted. The date at 80 % of them is the **start of the test period** (`testFrom`). Every row from that date on is a test row, so all devices from the same week always land on the same side.
+   - A row's label looks **14 days ahead** of its snapshot date. So a training row is only used if its whole outcome window ends before the test period starts: snapshot date ≤ `testFrom − 14 days`. The weeks in that 14-day gap are left out of the evaluation. This way, no training label is based on reports that happen inside the test period.
+   - Test rows whose label never appears in the training rows are dropped, because a model can't be scored on a class it never saw.
+   - A temporary model is trained on the training rows and scored on the test rows. If either side is empty, or the training rows don't have at least two labels including `None`, the metrics are left empty instead of being reported from a split that doesn't mean anything.
+   - The model is therefore tested on later weeks it has never seen, with no overlap between the outcome windows, which is how it will be used.
 5. **Final fit**: the pipeline is fitted again on **all** rows, so the saved model also learns from the most recent weeks.
 6. **Save and cache**: the model is written to `MLModels/device-issue-model.zip` next to the API binaries and kept in `IMemoryCache` (never evicted). After a restart it is loaded from disk instead of retrained.
 
@@ -193,6 +198,9 @@ A `SemaphoreSlim` makes sure only one training or load runs at a time.
 ```json
 {
   "rows": 4160,
+  "trainRows": 3200,
+  "testRows": 800,
+  "testFrom": "2026-10-05T00:00:00Z",
   "microAccuracy": 0.91,
   "macroAccuracy": 0.58,
   "logLoss": 0.31
@@ -202,6 +210,9 @@ A `SemaphoreSlim` makes sure only one training or load runs at a time.
 | Metric          | Meaning                                                                | How to read it                                                                       |
 | --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `rows`          | number of snapshot rows built                                          | more history means more rows                                                         |
+| `trainRows`     | rows used to train the evaluation model                                | snapshots up to 14 days before `testFrom`                                            |
+| `testRows`      | rows the metrics are computed on                                       | snapshots from `testFrom` on                                                         |
+| `testFrom`      | first snapshot date of the test period                                 | the weeks between `testFrom − 14 days` and `testFrom` are the gap, used by neither   |
 | `microAccuracy` | share of all test rows predicted correctly                             | **looks good even for a weak model**, because most rows are `None`                   |
 | `macroAccuracy` | accuracy computed per class, then averaged                             | treats the rare classes as equally important, so it's the more honest number         |
 | `logLoss`       | average cross-entropy of the predicted probabilities (lower is better) | measures whether the **probabilities** are good, which is what the ranking relies on |

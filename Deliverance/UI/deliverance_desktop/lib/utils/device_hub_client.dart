@@ -8,10 +8,16 @@ class DeviceHubClient {
   static const _hubPath = "hubs/device";
   static const _joinMethod = "JoinDeviceHub";
   static const _commandEvent = "CommandExecuted";
+  static const _scoutConnectionEvent = "ScoutConnectionChanged";
   final int deviceId;
 
   final void Function(ScoutCommand command) onStatusChanged;
-  DeviceHubClient({required this.deviceId, required this.onStatusChanged});
+  final void Function(bool isConnected)? onScoutConnectionChanged;
+  DeviceHubClient({
+    required this.deviceId,
+    required this.onStatusChanged,
+    this.onScoutConnectionChanged,
+  });
 
   HubConnection? _connection;
 
@@ -29,6 +35,13 @@ class DeviceHubClient {
       final data = arguments?.firstOrNull;
       if (data is Map) {
         _handle(ScoutCommand.fromJson(Map<String, dynamic>.from(data)));
+      }
+    });
+
+    connection.on(_scoutConnectionEvent, (arguments) {
+      final data = arguments?.firstOrNull;
+      if (data is Map && data['isConnected'] is bool) {
+        onScoutConnectionChanged?.call(data['isConnected'] as bool);
       }
     });
 

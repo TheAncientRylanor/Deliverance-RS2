@@ -85,6 +85,7 @@ builder.Services.AddHttpClient<IChatBotService, ChatBotService>(client =>
 builder.Services.AddSingleton<IScoutEnrollmentNotifier, SignalRScoutEnrollmentNotifier>();
 builder.Services.AddSingleton<IDeviceNotifier, SignalRDeviceNotifier>();
 builder.Services.AddSingleton<IScoutNotifier, SignalRScoutNotifier>();
+builder.Services.AddSingleton<IScoutConnectionTracker, ScoutConnectionTracker>();
 builder.Services.AddSingleton<INotificationNotifier, SignalRNotificationNotifier>();
 builder.Services.AddSignalR();
 
@@ -107,6 +108,8 @@ builder.Services.AddSingleton<RabbitMqReportEventSender>();
 builder.Services.AddHostedService<ReportEventPublisherWorker>();
 builder.Services.AddHostedService<ReportStatisticsConsumer>();
 builder.Services.AddHostedService<ChatBotModelLoader>();
+builder.Services.AddScoped<IValidator<OccurrenceInsertRequest>, OccurrenceInsertValidator>();
+builder.Services.AddScoped<IValidator<OccurrenceUpdateRequest>, OccurrenceUpdateValidator>();
 builder.Services.AddScoped<IValidator<UserInsertRequest>, UserInsertValidator>();
 builder.Services.AddScoped<IValidator<UserUpdateRequest>, UserUpdateValidator>();
 builder.Services.AddScoped<IValidator<UserPasswordChangeRequest>, UserPasswordChangeValidator>();
@@ -120,6 +123,7 @@ builder.Services.AddScoped<IValidator<OfficeUpdateRequest>, OfficeUpdateValidato
 builder.Services.AddScoped<IValidator<ReportInsertRequest>, ReportInsertValidator>();
 builder.Services.AddScoped<IValidator<ReportUpdateRequest>, ReportUpdateValidator>();
 builder.Services.AddScoped<IValidator<ReportClearRequest>, ReportClearValidator>();
+builder.Services.AddScoped<IValidator<DeviceOutcomeRequest>, DeviceOutcomeValidator>();
 builder.Services.AddScoped<IValidator<ScoutEnrollmentClaimRequest>, ScoutEnrollmentClaimValidator>();
 builder.Services.AddScoped<IValidator<ScoutCommandInsertRequest>, ScoutCommandInsertValidator>();
 builder.Services.AddScoped<IValidator<ScoutCommandResultRequest>, ScoutCommandResultValidator>();
@@ -131,8 +135,12 @@ builder.Services.AddOpenApi();
 builder.Services.AddMapster();
 TypeAdapterConfig<ReportOccurrence, ReportOccurrenceResponse>.NewConfig()
     .Map(dest => dest.Question, src => src.Occurrence != null ? src.Occurrence.Question : string.Empty);
-TypeAdapterConfig<DeviceReport, DeviceReportsResponse>.NewConfig().
-    Map(dest => dest.Name, src => src.Device != null ? src.Device.Name : string.Empty);
+TypeAdapterConfig<DeviceReport, DeviceReportsResponse>.NewConfig()
+    .Map(dest => dest.Name, src => src.Device != null ? src.Device.Name : string.Empty)
+    .Map(dest => dest.OutcomeBy, src => src.OutcomeByUser != null ? src.OutcomeByUser.Username : null);
+TypeAdapterConfig<ReportStatusChange, ReportStatusChangeResponse>.NewConfig()
+    .Map(dest => dest.ChangedBy, src => src.ChangedByUser != null ? src.ChangedByUser.Username : null)
+    .Map(dest => dest.DeviceName, src => src.Device != null ? src.Device.Name : null);
 TypeAdapterConfig<Office, OfficeResponse>.NewConfig()
     .Ignore(dest => dest.Devices!)
     .AfterMapping((src, dest) => dest.Devices = src.Devices
@@ -144,6 +152,13 @@ TypeAdapterConfig<User, UserReportResponse>.NewConfig()
     .Map(dest => dest.ImagePath, src => UserService.ProfileImageUrl(src));
 TypeAdapterConfig<OfficeReport, OfficeReportResponse>.NewConfig()
     .Map(dest => dest.Name, src => src.Office != null ? src.Office.Name : string.Empty);
+TypeAdapterConfig<ReportUpdateRequest, Report>.NewConfig()
+    .Ignore(dest => dest.OfficeReports)
+    .Ignore(dest => dest.ReportOccurrences);
+TypeAdapterConfig<ContactsUpdateRequest, Contact>.NewConfig()
+    .Ignore(dest => dest.ContactEmails)
+    .Ignore(dest => dest.ContactPhoneNumbers)
+    .Ignore(dest => dest.Availabilities);
 
 
 TokenValidationParameters CreateTokenValidationParameters(string audience) => new()

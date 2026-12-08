@@ -231,6 +231,55 @@ namespace Deliverance.Services.Database
             report.ReportClearedBy = adminName;
         }
 
+        private static void AddTestHistory(Report report, User admin, DateTime now)
+        {
+            var isDraft = report.Status == nameof(DraftReportState);
+            report.StatusChanges.Add(new ReportStatusChange
+            {
+                ToStatus = isDraft ? nameof(DraftReportState) : nameof(UnseenReportState),
+                ChangedByUserUUID = report.UserUUID,
+                ChangedAt = report.DateReported,
+            });
+            if (report.Status is not (nameof(SeenReportState) or nameof(ClearedReportState)))
+            {
+                return;
+            }
+
+            var latestSeen = report.DateCleared ?? now;
+            var seenAt = report.DateReported.AddMinutes(30);
+            report.DateSeen = seenAt < latestSeen ? seenAt : latestSeen;
+            report.ReportSeenBy = admin.Username;
+            report.StatusChanges.Add(new ReportStatusChange
+            {
+                FromStatus = nameof(UnseenReportState),
+                ToStatus = nameof(SeenReportState),
+                ChangedByUserUUID = admin.UUID,
+                ChangedAt = report.DateSeen.Value,
+            });
+            if (report.DateCleared is not { } dateCleared)
+            {
+                return;
+            }
+
+            report.Outcome = ReportOutcomeEnum.Resolved;
+            foreach (var deviceReport in report.OfficeReports.SelectMany(x => x.DeviceReports))
+            {
+                deviceReport.Outcome = ReportOutcomeEnum.Resolved;
+                deviceReport.OutcomeReason = report.Comment;
+                deviceReport.OutcomeAt = dateCleared;
+                deviceReport.OutcomeByUserUUID = admin.UUID;
+            }
+            report.StatusChanges.Add(new ReportStatusChange
+            {
+                FromStatus = nameof(SeenReportState),
+                ToStatus = nameof(ClearedReportState),
+                ChangedByUserUUID = admin.UUID,
+                ChangedAt = dateCleared,
+                Reason = report.Comment,
+                Outcome = ReportOutcomeEnum.Resolved,
+            });
+        }
+
         private static List<Report> CreateTestReports(Office office, Device device, TestDeviceProfile profile,
             User admin, Guid regularUserId, Random rnd, Random clearRnd, DateTime now)
         {
@@ -270,6 +319,7 @@ namespace Deliverance.Services.Database
                 {
                     SetTestClearDetails(report, admin.Username, clearRnd, now);
                 }
+                AddTestHistory(report, admin, now);
                 reports.Add(report);
             }
             return reports;

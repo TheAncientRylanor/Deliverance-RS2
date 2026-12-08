@@ -40,6 +40,12 @@ namespace Deliverance.WebAPI.Controllers
             return await _service.PingAsync(id, User.IsAdmin());
         }
 
+        [HttpGet("{id}/ScoutConnection")]
+        public async Task<ScoutConnectionResponse> GetScoutConnection(int id)
+        {
+            return await _service.GetScoutConnectionAsync(id, User.IsAdmin());
+        }
+
         [HttpPost("ScoutCommand")]
         public async Task<ScoutCommandResponse> CommandInsert(ScoutCommandInsertRequest command)
         {

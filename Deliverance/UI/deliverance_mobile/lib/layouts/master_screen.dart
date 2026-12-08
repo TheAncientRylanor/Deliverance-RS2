@@ -4,8 +4,10 @@ import 'package:deliverance_mobile/screens/contacts_screen.dart';
 import 'package:deliverance_mobile/screens/help_screen.dart';
 import 'package:deliverance_mobile/screens/home_screen.dart';
 import 'package:deliverance_mobile/screens/my_profile_screen.dart';
+import 'package:deliverance_mobile/screens/notifications_screen.dart';
 import 'package:deliverance_mobile/screens/report_history_screen.dart';
 import 'package:deliverance_mobile/screens/report_screen.dart';
+import 'package:deliverance_mobile/widgets/notification_bell.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -42,9 +44,27 @@ class _MasterScreenState extends State<MasterScreen> {
         return MasterScreen(title: "Help", child: HelpScreen());
       case 'chatbot':
         return MasterScreen(title: "Chatbot", child: ChatBotScreen());
+      case 'notifications':
+        return MasterScreen(
+          title: "Notifications",
+          child: NotificationsScreen(),
+        );
       default:
         return MasterScreen(title: "Home", child: HomeScreen());
     }
+  }
+
+  Future<void> _openScreen(GlobalData globalData, String titleName) async {
+    final previousScreenName = globalData.lastScreenName;
+    setState(() => _isDrawerOpen = false);
+    globalData.updateWidget(titleName.toLowerCase());
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => _buildScreenForTitle(globalData, titleName),
+      ),
+    );
+    globalData.updateWidget(previousScreenName);
   }
 
   Widget _buildButtonClass(String titleName) {
@@ -71,18 +91,7 @@ class _MasterScreenState extends State<MasterScreen> {
       );
     } else {
       return OutlinedButton(
-        onPressed: () async {
-          final previousScreenName = globalData.lastScreenName;
-          setState(() => _isDrawerOpen = false);
-          globalData.updateWidget(titleName.toLowerCase());
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => _buildScreenForTitle(globalData, titleName),
-            ),
-          );
-          globalData.updateWidget(previousScreenName);
-        },
+        onPressed: () => _openScreen(globalData, titleName),
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.all(5.0),
           fixedSize: Size(250, double.infinity),
@@ -117,6 +126,17 @@ class _MasterScreenState extends State<MasterScreen> {
           scrolledUnderElevation: 0,
           backgroundColor: Theme.of(context).colorScheme.surface,
           titleSpacing: 0,
+          actions: [
+            if (!_isDrawerOpen &&
+                !checkTitle(context.watch<GlobalData>(), "Notifications"))
+              Padding(
+                padding: const EdgeInsets.only(top: 15, right: 12),
+                child: NotificationBell(
+                  onPressed: () =>
+                      _openScreen(context.read<GlobalData>(), "Notifications"),
+                ),
+              ),
+          ],
           title: Visibility(
             visible: !_isDrawerOpen,
             child: SizedBox(
@@ -276,6 +296,18 @@ class _MasterScreenState extends State<MasterScreen> {
                                   child: SizedBox(
                                     width: 250,
                                     child: _buildButtonClass("Chatbot"),
+                                  ),
+                                ),
+                              ),
+                              ListTile(
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                ),
+                                title: Center(
+                                  child: SizedBox(
+                                    width: 250,
+                                    child: _buildButtonClass("Notifications"),
                                   ),
                                 ),
                               ),

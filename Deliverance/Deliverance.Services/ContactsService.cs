@@ -46,6 +46,14 @@ namespace Deliverance.Services
         }
 
 
+        protected override Task<Contact?> LoadForUpdateAsync(int id)
+            => _dbContext.Contacts
+                .Include(x => x.ContactEmails)
+                .Include(x => x.ContactPhoneNumbers)
+                .Include(x => x.Availabilities)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(x => x.Id == id);
+
         protected override void MapUpdateRequestToEntity(ContactsUpdateRequest request, Contact entity)
         {
             base.MapUpdateRequestToEntity(request, entity);

@@ -6,8 +6,9 @@ part 'occurrence.g.dart';
 class Occurrence {
   final int? id;
   final String? question;
+  final bool isActive;
 
-  Occurrence({this.id, this.question});
+  Occurrence({this.id, this.question, this.isActive = true});
 
   factory Occurrence.fromJson(Map<String, dynamic> json) =>
       _$OccurrenceFromJson(json);

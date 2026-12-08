@@ -2,6 +2,7 @@ using Deliverance.Model.Request;
 using Deliverance.Model.Responses;
 using Deliverance.Model.SearchObjects;
 using Deliverance.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Deliverance.WebAPI.Controllers
@@ -26,6 +27,15 @@ namespace Deliverance.WebAPI.Controllers
         {
             var userId = User.GetUserId();
             var result = await _service.ClearAsync(id, request, userId, User.IsAdmin());
+            return result;
+        }
+
+        [HttpPut("{id}/DeviceOutcome/{deviceId}")]
+        [Authorize(Policy = AuthorizationPolicies.Admin)]
+        public async Task<ActionResult<ReportResponse>> SetDeviceOutcome(int id, int deviceId, [FromBody] DeviceOutcomeRequest request)
+        {
+            var userId = User.GetUserId();
+            var result = await _service.SetDeviceOutcomeAsync(id, deviceId, request, userId, User.IsAdmin());
             return result;
         }
     }

@@ -1,6 +1,7 @@
 import 'package:deliverance_desktop/layouts/master_screen.dart';
 import 'package:deliverance_desktop/models/execution_command.dart';
 import 'package:deliverance_desktop/models/execution_command_enum.dart';
+import 'package:deliverance_desktop/models/scout_command_status_enum.dart';
 import 'package:deliverance_desktop/models/office.dart';
 import 'package:deliverance_desktop/models/device_recommendation.dart';
 import 'package:deliverance_desktop/models/report.dart';
@@ -17,6 +18,7 @@ import 'package:deliverance_desktop/utils/form_validators.dart';
 import 'package:deliverance_desktop/utils/device_hub_client.dart';
 import 'package:deliverance_desktop/utils/util_widgets.dart';
 import 'package:deliverance_desktop/widgets/custom_buttons.dart';
+import 'package:deliverance_desktop/widgets/custom_toast.dart';
 import 'package:deliverance_desktop/widgets/custom_drop_down.dart';
 import 'package:deliverance_desktop/widgets/custom_text_field.dart';
 import 'package:deliverance_desktop/widgets/device_log_tile.dart';
@@ -62,6 +64,7 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
   final Map<int, ScoutCommand> _earlyUpdates = {};
   String? _hubError;
   DeviceHubClient? _deviceHubClient;
+  bool? _isScoutConnected;
   final ValueNotifier<_PingStatus> _pingStatus = ValueNotifier(
     _PingStatus.unknown,
   );
@@ -116,7 +119,10 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
     isLoading = true;
     _initValues();
     if (_hasIpAddress) _checkStatus();
-    if (widget.device.scout != null) _openConnection();
+    if (widget.device.scout != null) {
+      _openConnection();
+      _loadScoutConnection();
+    }
     MasterScreen.setLeaveGuard(context, _confirmLeave);
   }
 
@@ -176,10 +182,35 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
     );
   }
 
+  Future<void> _loadScoutConnection() async {
+    try {
+      final isConnected = await context.read<DeviceProvider>().isScoutConnected(
+        widget.device.id,
+      );
+      if (mounted) setState(() => _isScoutConnected = isConnected);
+    } on ApiClientException {
+      if (mounted) setState(() => _isScoutConnected = null);
+    }
+  }
+
+  void _onScoutConnectionChanged(bool isConnected) {
+    if (!mounted) return;
+    final cameBack = isConnected && _isScoutConnected == false;
+    setState(() => _isScoutConnected = isConnected);
+    if (cameBack &&
+        _scoutCommand?.status == ScoutCommandStatusEnum.notDelivered) {
+      showCustomToast(
+        context,
+        "The scout is back online. You can send the command again.",
+      );
+    }
+  }
+
   Future<void> _openConnection() async {
     final hubClient = DeviceHubClient(
       deviceId: widget.device.id,
       onStatusChanged: _onStatusChanged,
+      onScoutConnectionChanged: _onScoutConnectionChanged,
     );
     _deviceHubClient = hubClient;
     try {
@@ -220,7 +251,22 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
     });
     final isCommandValid = _commandFormKey.currentState!.validate();
     if (executionCommandId == null || !isCommandValid) return;
+    await _submitCommand(
+      ExecutionCommandEnum.fromValue(executionCommandId),
+      commandText,
+    );
+  }
 
+  Future<void> _resendCommand() async {
+    final command = _scoutCommand;
+    if (command == null) return;
+    await _submitCommand(command.executionCommandId, command.commandText);
+  }
+
+  Future<void> _submitCommand(
+    ExecutionCommandEnum executionCommand,
+    String commandText,
+  ) async {
     setState(() {
       _isSending = true;
       _earlyUpdates.clear();
@@ -229,9 +275,7 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
       final sent = await _scoutCommandProvider.sendCommand(
         ScoutCommandInsertRequest(
           deviceId: widget.device.id,
-          executionCommandId: ExecutionCommandEnum.fromValue(
-            executionCommandId,
-          ),
+          executionCommandId: executionCommand,
           commandText: commandText,
         ),
       );
@@ -258,6 +302,31 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
       mode: AlertBoxMode.choice,
     );
     return leave == true;
+  }
+
+  Widget _buildScoutConnection(ThemeData theme) {
+    final isConnected = _isScoutConnected;
+    final color = isConnected == null
+        ? theme.colorScheme.outline
+        : isConnected
+        ? Colors.green
+        : Colors.red;
+    final label = isConnected == null
+        ? "Scout connection unknown"
+        : isConnected
+        ? "Scout connected"
+        : "Scout offline - commands won't be delivered";
+    return Row(
+      spacing: 8,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        Flexible(child: Text(label, style: theme.textTheme.labelMedium)),
+      ],
+    );
   }
 
   String _outputLabel() {
@@ -435,7 +504,11 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
 
           isLoading
               ? globalLoadingSpinner()
-              : ReportsChild(size: 0.5, reportList: reportList),
+              : ReportsChild(
+                  size: 0.5,
+                  reportList: reportList,
+                  deviceId: widget.device.id,
+                ),
           const SizedBox(height: 50),
           if (widget.device.scout != null) ...[
             Text(
@@ -512,8 +585,19 @@ class _SingleDeviceReportScreenState extends State<SingleDeviceReportScreen> {
                           ),
                         ),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                          spacing: 20,
                           children: [
+                            Expanded(child: _buildScoutConnection(theme)),
+                            if (_scoutCommand?.status ==
+                                ScoutCommandStatusEnum.notDelivered)
+                              SecondaryButton(
+                                onPressed:
+                                    _isScoutConnected == true && !_isSending
+                                    ? _resendCommand
+                                    : null,
+                                label: "Send again",
+                                width: 160,
+                              ),
                             PrimaryButton(
                               onPressed: _sendCommand,
                               label: "Send",

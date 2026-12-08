@@ -36,7 +36,7 @@ namespace Deliverance.Services
             {
                 throw new ForbiddenException("Only admins can view all users.");
             }
-            query = query.Where(u => u.RoleId != RoleEnum.Admin);
+            query = query.Where(u => u.RoleId != RoleEnum.Admin && u.DeletedAt == null);
 
             if (search != null)
             {
@@ -59,7 +59,7 @@ namespace Deliverance.Services
         {
             var user = await _dbContext.Users
                 .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Username == username);
+                .FirstOrDefaultAsync(u => u.Username == username && u.DeletedAt == null);
 
             if (user == null || !string.Equals(user.Username, username, StringComparison.Ordinal))
             {
@@ -68,6 +68,30 @@ namespace Deliverance.Services
 
             return _mapper.Map<UserSensitiveResponse>(user);
         }
+        public async Task DeleteOwnAccountAsync(UserDeleteRequest request, Guid userId, bool isAdmin)
+        {
+            if (isAdmin)
+            {
+                throw new BusinessException("Admin accounts can't be closed from the app.");
+            }
+            var user = await _dbContext.Users.FirstOrDefaultAsync(x => x.UUID == userId && x.DeletedAt == null)
+                ?? throw new NotFoundException("Your account no longer exists. Please sign in again.");
+
+            if (string.IsNullOrEmpty(request.Password)
+                || !_cryptoService.Verify(user.PasswordHash, user.PasswordSalt, request.Password))
+            {
+                throw FieldRules.FieldError(nameof(request.Password), "The password is incorrect.");
+            }
+
+            await _dbContext.InTransactionAsync(async () =>
+            {
+                user.DeletedAt = DateTime.UtcNow;
+                await _dbContext.RefreshTokens.Where(x => x.UserUUID == userId).ExecuteDeleteAsync();
+                await _dbContext.SaveChangesAsync();
+                return true;
+            });
+        }
+
         public async Task<bool> IsUsernameUsed(string username)
         {
             if (string.IsNullOrWhiteSpace(username.Trim()))

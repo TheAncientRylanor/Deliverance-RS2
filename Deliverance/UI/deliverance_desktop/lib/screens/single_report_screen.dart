@@ -1,6 +1,7 @@
 import 'package:deliverance_desktop/models/issue_enum.dart';
 import 'package:deliverance_desktop/models/office.dart';
 import 'package:deliverance_desktop/models/report.dart';
+import 'package:deliverance_desktop/models/report_outcome_enum.dart';
 import 'package:deliverance_desktop/models/report_state_enum.dart';
 import 'package:deliverance_desktop/models/severity_enum.dart';
 import 'package:deliverance_desktop/providers/office_provider.dart';
@@ -13,9 +14,11 @@ import 'package:deliverance_desktop/widgets/custom_buttons.dart';
 import 'package:deliverance_desktop/widgets/custom_drop_down.dart';
 import 'package:deliverance_desktop/widgets/custom_text_field.dart';
 import 'package:deliverance_desktop/widgets/custom_toast.dart';
+import 'package:deliverance_desktop/widgets/device_outcomes_section.dart';
 import 'package:deliverance_desktop/widgets/full_screen_office_map.dart';
 import 'package:deliverance_desktop/widgets/occurrence_dialog.dart';
 import 'package:deliverance_desktop/widgets/office_canvas.dart';
+import 'package:deliverance_desktop/widgets/report_history_list.dart';
 import 'package:deliverance_desktop/widgets/screen_back_button.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -43,9 +46,16 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
   final GlobalKey<FormState> _commentFormKey = GlobalKey<FormState>();
   int? _issueType;
   int? _selectedIssueType;
+  late Report _report;
+  int? _busyDeviceId;
+
+  bool get _canSetDeviceOutcome =>
+      _report.status == ReportStateEnum.seen.label && !_isCleared;
+
   @override
   void initState() {
     super.initState();
+    _report = widget.report;
     _detailController = TextEditingController(text: widget.report.detail ?? '');
     _commentController = TextEditingController(
       text: widget.report.comment ?? '',
@@ -66,7 +76,8 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
   Future<void> seeReport() async {
     if (widget.report.status != ReportStateEnum.seen.label) {
       try {
-        await _reportProvider.seen(widget.report.id!);
+        final seen = await _reportProvider.seen(widget.report.id!);
+        if (mounted) setState(() => _report = seen);
       } on ApiClientException catch (e) {
         if (!mounted) return;
         alertBox(context, "Error", e.message);
@@ -76,6 +87,15 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
 
   Future<void> _clearReport({bool isFalseAlarm = false}) async {
     if (!(_commentFormKey.currentState?.validate() ?? true)) return;
+    final typed = _commentController.text.trim();
+    if (isFalseAlarm && typed.isEmpty) {
+      alertBox(
+        context,
+        "Reason needed",
+        "Write in the comment field why this report is a false alarm.",
+      );
+      return;
+    }
     final confirmed = await alertBox(
       context,
       isFalseAlarm ? "False alarm" : "Clear report",
@@ -88,20 +108,18 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
 
     setState(() => _isClearing = true);
     try {
-      final typed = _commentController.text.trim();
-      final comment = !isFalseAlarm
-          ? typed
-          : typed.isEmpty
-          ? "False alarm"
-          : "False alarm: $typed";
       final cleared = await _reportProvider.clear(
         widget.report.id!,
-        comment: comment.isEmpty ? null : comment,
+        comment: typed.isEmpty ? null : typed,
         issueType: _selectedIssueType,
+        outcome: isFalseAlarm
+            ? ReportOutcomeEnum.falseAlarm
+            : ReportOutcomeEnum.resolved,
       );
       if (!mounted) return;
       context.read<SelectedReportProvider>().select(cleared);
       setState(() {
+        _report = cleared;
         _isCleared = true;
         _issueType = cleared.issueType;
         _commentController.text = cleared.comment ?? '';
@@ -116,6 +134,44 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
     } finally {
       if (mounted) setState(() => _isClearing = false);
     }
+  }
+
+  Future<void> _setDeviceOutcome(
+    DeviceReport deviceReport,
+    ReportOutcomeEnum outcome,
+  ) async {
+    final reason = await showOutcomeReasonDialog(
+      context,
+      deviceName: deviceReport.name ?? "Device",
+      outcome: outcome,
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busyDeviceId = deviceReport.deviceId);
+    try {
+      final updated = await _reportProvider.setDeviceOutcome(
+        widget.report.id!,
+        deviceReport.deviceId!,
+        outcome,
+        reason: reason.isEmpty ? null : reason,
+      );
+      if (!mounted) return;
+      context.read<SelectedReportProvider>().select(updated);
+      setState(() => _report = updated);
+      showCustomToast(
+        context,
+        "${deviceReport.name ?? 'Device'} marked as ${outcome.label.toLowerCase()}.",
+        type: ToastType.success,
+      );
+    } on ApiClientException catch (e) {
+      if (mounted) alertBox(context, "Error", e.message);
+    } finally {
+      if (mounted) setState(() => _busyDeviceId = null);
+    }
+  }
+
+  String _byAt(String? by, DateTime? at) {
+    if (by == null && at == null) return '-';
+    return "${by ?? '-'}, ${formatReportDateTime(at)}";
   }
 
   Future<void> _getOffice() async {
@@ -275,6 +331,23 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
               ),
               _buildRow(context, 'Severity', _severityLabel),
               _buildRow(context, 'Issue type', _issueTypeLabel),
+              _buildRow(
+                context,
+                'Seen by',
+                _byAt(_report.reportSeenBy, _report.dateSeen),
+              ),
+              if (_isCleared) ...[
+                _buildRow(
+                  context,
+                  'Cleared by',
+                  _byAt(_report.reportClearedBy, _report.dateCleared),
+                ),
+                _buildRow(
+                  context,
+                  'Outcome',
+                  ReportOutcomeEnum.fromValue(_report.outcome)?.label ?? '-',
+                ),
+              ],
             ],
           ),
           Text("Description:", style: theme.textTheme.headlineMedium),
@@ -344,10 +417,28 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
               ],
             ),
           ),
+          Text("Device outcomes:", style: theme.textTheme.headlineMedium),
+          Text(
+            _canSetDeviceOutcome
+                ? "Record a separate outcome for each device. Devices left "
+                      "without one get the report's outcome when it is cleared."
+                : _isCleared
+                ? "Outcomes recorded for each device in this report."
+                : "Device outcomes can be recorded once the report is seen.",
+            style: theme.textTheme.labelMedium,
+          ),
+          DeviceOutcomesSection(
+            report: _report,
+            canEdit: _canSetDeviceOutcome,
+            busyDeviceId: _busyDeviceId,
+            onSetOutcome: _setDeviceOutcome,
+          ),
           const SizedBox(height: 20),
           if (!_isCleared || _commentController.text.isNotEmpty) ...[
             Text(
-              _isCleared ? "Admin comment:" : "Add comment:",
+              _isCleared
+                  ? "Admin comment:"
+                  : "Add comment (required for a false alarm):",
               style: theme.textTheme.headlineMedium,
             ),
             Form(
@@ -394,6 +485,9 @@ class _SingleReportScreenState extends State<SingleReportScreen> {
                 ),
               ],
             ),
+          const SizedBox(height: 20),
+          Text("History:", style: theme.textTheme.headlineMedium),
+          ReportHistoryList(changes: _report.statusChanges ?? []),
         ],
       ),
     );

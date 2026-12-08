@@ -25,6 +25,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
   late final TextEditingController _commentController;
   late final TextEditingController _dateClearedController;
   late final TextEditingController _clearedByController;
+  late final TextEditingController _outcomeController;
 
   bool get _isCleared => widget.report.status == "ClearedReportState";
   bool get _hasComment => widget.report.comment?.isNotEmpty ?? false;
@@ -59,6 +60,13 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
     _clearedByController = TextEditingController(
       text: report.reportClearedBy ?? '-',
     );
+    _outcomeController = TextEditingController(
+      text: switch (report.outcome) {
+        1 => "Resolved",
+        2 => "False alarm",
+        _ => '-',
+      },
+    );
   }
 
   @override
@@ -71,6 +79,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
     _commentController.dispose();
     _dateClearedController.dispose();
     _clearedByController.dispose();
+    _outcomeController.dispose();
     super.dispose();
   }
 
@@ -132,6 +141,12 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
         Text(
           "1.4 Resolution",
           style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        CustomTextField(
+          labelText: "Outcome",
+          textStyle: style,
+          readOnly: true,
+          controller: _outcomeController,
         ),
         if (_hasComment)
           CustomTextField(

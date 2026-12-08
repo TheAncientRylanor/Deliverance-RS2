@@ -13,6 +13,6 @@ public class ClearedReportState : BaseReportState
     {
     }
 
-    public override Task<ReportResponse> UpdateAsync(int id, ReportUpdateRequest request)
+    public override Task<ReportResponse> UpdateAsync(int id, ReportUpdateRequest request, Guid userId)
         => throw new BusinessException("This report has already been cleared and can't be edited.");
 }

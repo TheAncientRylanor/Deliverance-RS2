@@ -31,6 +31,7 @@ public class User
     [Required]
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public string? ImagePath { get; set; } = string.Empty;
 
     [ForeignKey("RoleId")]

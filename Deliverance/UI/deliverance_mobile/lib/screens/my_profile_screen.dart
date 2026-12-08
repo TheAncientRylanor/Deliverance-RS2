@@ -10,6 +10,7 @@ import 'package:deliverance_mobile/utils/util_widgets.dart';
 import 'package:deliverance_mobile/widgets/custom_buttons.dart';
 import 'package:deliverance_mobile/widgets/custom_text_field.dart';
 import 'package:deliverance_mobile/widgets/custom_toast.dart';
+import 'package:deliverance_mobile/widgets/dialogs/delete_account_dialog.dart';
 import 'package:deliverance_mobile/widgets/dialogs/reset_password_dialog.dart';
 import 'package:deliverance_mobile/widgets/image_holder.dart';
 import 'package:deliverance_mobile/widgets/image_picker.dart';
@@ -142,6 +143,17 @@ class _MyProfileScreen extends State<MyProfileScreen> {
     showCustomToast(
       context,
       "Password changed. Please sign in with your new password.",
+      type: ToastType.success,
+    );
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+  }
+
+  Future<void> onDeleteAccountPressed() async {
+    final deleted = await deleteAccountDialog(context);
+    if (deleted != true || !mounted) return;
+    showCustomToast(
+      context,
+      "Your account has been deleted.",
       type: ToastType.success,
     );
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
@@ -379,6 +391,25 @@ class _MyProfileScreen extends State<MyProfileScreen> {
                         ],
                       ),
                     ),
+                    if (isReadOnly)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 40),
+                        child: TextButton.icon(
+                          onPressed: _isLoggingOut
+                              ? null
+                              : onDeleteAccountPressed,
+                          icon: Icon(
+                            Icons.delete_forever,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          label: Text(
+                            "Delete account",
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

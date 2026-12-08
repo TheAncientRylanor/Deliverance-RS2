@@ -3,6 +3,7 @@ import 'package:deliverance_desktop/providers/chat_bot_provider.dart';
 import 'package:deliverance_desktop/providers/device_provider.dart';
 import 'package:deliverance_desktop/providers/execution_command_provider.dart';
 import 'package:deliverance_desktop/providers/notification_provider.dart';
+import 'package:deliverance_desktop/providers/occurrence_provider.dart';
 import 'package:deliverance_desktop/providers/office_provider.dart';
 import 'package:deliverance_desktop/providers/pdf_report_provider.dart';
 import 'package:deliverance_desktop/providers/recommendation_provider.dart';
@@ -45,6 +46,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ChatBotProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),
         ChangeNotifierProvider(create: (_) => PdfReportProvider()),
+        ChangeNotifierProvider(create: (_) => OccurrenceProvider()),
       ],
 
       child: const MyApp(),

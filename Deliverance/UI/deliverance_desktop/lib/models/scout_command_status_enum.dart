@@ -3,7 +3,8 @@ enum ScoutCommandStatusEnum {
   running(2, 'Running'),
   completed(3, 'Completed'),
   failed(4, 'Failed'),
-  timedOut(5, 'Timed out');
+  timedOut(5, 'Timed out'),
+  notDelivered(6, 'Not delivered');
 
   final int value;
   final String label;
