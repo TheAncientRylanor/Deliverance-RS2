@@ -177,12 +177,17 @@ class _OfficesScreenState extends State<OfficesScreen> {
                           controller: _searchController,
                           width: 300,
                           labelText: "Search offices by name",
-                          prefixIcon: Icon(Icons.search, size: 30),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            size: 30,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           suffixIcon: IconButton(
                             onPressed: () {
                               _searchController.clear();
                               _search("");
                             },
+                            color: Theme.of(context).colorScheme.primary,
                             icon: Icon(Icons.close, size: 30),
                           ),
                           onSubmited: _search,

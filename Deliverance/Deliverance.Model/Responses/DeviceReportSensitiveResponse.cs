@@ -13,5 +13,6 @@ namespace Deliverance.Model.Responses
         public string? Manufacturer { get; set; }
         public int? TimesReported { get; set; }
         public bool? HasOpenReport { get; set; }
+        public bool? HasOwnOpenReport { get; set; }
     }
 }

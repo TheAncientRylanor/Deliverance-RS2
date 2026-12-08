@@ -54,6 +54,14 @@ services:
       retries: 30
       start_period: 10s
 
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: deliverance-mailpit
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    expose:
+      - "1025"
+
   api:
     build:
       context: .
@@ -79,6 +87,31 @@ services:
       rabbitmq:
         condition: service_healthy
       ollama:
+        condition: service_started
+
+  worker:
+    build:
+      context: .
+      dockerfile: Deliverance.Worker/Dockerfile
+    image: deliverance-worker:1.0.0
+    container_name: deliverance-worker
+    env_file: .env
+    environment:
+      DB_CONNECTION_STRING: "Server=deliverance-2026,1433;Database=${DB_NAME};User Id=${DB_USER};Password=${DB_PASSWORD};TrustServerCertificate=True;"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-no-reply@deliverance.local}
+    restart: unless-stopped
+    depends_on:
+      deliverance-2026:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      api:
         condition: service_started
 
 volumes:

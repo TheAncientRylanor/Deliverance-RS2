@@ -96,7 +96,7 @@ Since features only use data before `T` and the label only data after `T`, the m
 | PC-12     | 2026-09-21   | 1                 | 6             | nothing                        | `None`     |
 | Printer-3 | 2026-09-14   | 2                 | 0             | Software report on 09-15       | `Software` |
 
-Most rows are `None`, because most devices are fine most weeks. That matches reality, and it is why the model's raw accuracy needs careful reading (see [Training](#8-training)).
+`None` is the largest class, because most devices are fine most weeks. In the seeded test data about half of all rows are `None` (50.2 %), followed by `Hardware` (28.3 %), `Software` (15.9 %) and `Both` (5.6 %). This imbalance is why the model's raw accuracy needs careful reading (see [Training](#8-training)).
 
 ## 5. Features
 
@@ -139,7 +139,7 @@ Training finds the weights that **maximise the likelihood** of the correct label
 
 - it converges in a few passes over the data, with no learning rate to tune;
 - it handles large, **sparse** feature vectors well, and the text features are sparse (thousands of possible words, few present per row);
-- with a fixed seed (`new MLContext(seed: 1)`) training is reproducible.
+- training is reproducible: the seed is fixed (`new MLContext(seed: 1)`) and the trainer runs on one thread (`NumberOfThreads = 1`). With several threads SDCA updates the weights in a different order on every run, so the same data gave slightly different metrics each time.
 
 ### Why this algorithm
 
@@ -162,7 +162,7 @@ MapValueToKey("Label")                            // "None"/"Hardware"/... → c
   → Concatenate("NumFeatures", <9 numeric features>)
   → NormalizeMinMax("NumFeatures")                // scale each number to [0, 1]
   → Concatenate("Features", NumFeatures, LogFeatures)
-  → SdcaMaximumEntropy()                          // the classifier
+  → SdcaMaximumEntropy(NumberOfThreads = 1)       // the classifier
   → MapKeyToValue("PredictedLabel")               // class index → "Hardware" etc.
 ```
 
@@ -184,7 +184,7 @@ Training is triggered by an admin with `POST Recommendation/Train`, or automatic
 3. **Sanity check**: at least two different labels, one of them `None`. Otherwise there isn't enough history yet. A manual `POST Recommendation/Train` returns a `400` saying so. When training was started automatically by a recommendation request, the request returns an empty list instead, and `GET Recommendation/Model` reports `notEnoughHistory: true` so the desktop can explain why. The next request tries again, so the model is trained as soon as there is enough data.
 4. **Evaluate** with a split by **snapshot date**, not by row position:
    - The distinct weekly snapshot dates are sorted. The date at 80 % of them is the **start of the test period** (`testFrom`). Every row from that date on is a test row, so all devices from the same week always land on the same side.
-   - A row's label looks **14 days ahead** of its snapshot date. So a training row is only used if its whole outcome window ends before the test period starts: snapshot date ≤ `testFrom − 14 days`. The weeks in that 14-day gap are left out of the evaluation. This way, no training label is based on reports that happen inside the test period.
+   - A row's label looks **14 days ahead** of its snapshot date. So a training row is only used if its whole outcome window ends before the test period starts: snapshot date ≤ `testFrom − 14 days`. The snapshots after that date and before `testFrom` are the gap and are left out of the evaluation. With weekly snapshots that is one week. This way, no training label is based on reports that happen inside the test period.
    - Test rows whose label never appears in the training rows are dropped, because a model can't be scored on a class it never saw.
    - A temporary model is trained on the training rows and scored on the test rows. If either side is empty, or the training rows don't have at least two labels including `None`, the metrics are left empty instead of being reported from a split that doesn't mean anything.
    - The model is therefore tested on later weeks it has never seen, with no overlap between the outcome windows, which is how it will be used.
@@ -195,29 +195,54 @@ A `SemaphoreSlim` makes sure only one training or load runs at a time.
 
 ### Training response
 
-```json
-{
-  "rows": 4160,
-  "trainRows": 3200,
-  "testRows": 800,
-  "testFrom": "2026-10-05T00:00:00Z",
-  "microAccuracy": 0.91,
-  "macroAccuracy": 0.58,
-  "logLoss": 0.31
-}
-```
-
 | Metric          | Meaning                                                                | How to read it                                                                       |
 | --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `rows`          | number of snapshot rows built                                          | more history means more rows                                                         |
 | `trainRows`     | rows used to train the evaluation model                                | snapshots up to 14 days before `testFrom`                                            |
 | `testRows`      | rows the metrics are computed on                                       | snapshots from `testFrom` on                                                         |
-| `testFrom`      | first snapshot date of the test period                                 | the weeks between `testFrom − 14 days` and `testFrom` are the gap, used by neither   |
-| `microAccuracy` | share of all test rows predicted correctly                             | **looks good even for a weak model**, because most rows are `None`                   |
+| `testFrom`      | first snapshot date of the test period                                 | the snapshot between `testFrom − 14 days` and `testFrom` is the gap, used by neither |
+| `microAccuracy` | share of all test rows predicted correctly                             | can look good even for a weak model, because `None` is the largest class            |
 | `macroAccuracy` | accuracy computed per class, then averaged                             | treats the rare classes as equally important, so it's the more honest number         |
 | `logLoss`       | average cross-entropy of the predicted probabilities (lower is better) | measures whether the **probabilities** are good, which is what the ranking relies on |
 
-_(The numbers above are illustrative.)_
+### Measured results
+
+These are the real results of the procedure above, measured on 8 December 2026 on a fresh install: a new database filled with the seeded test data, then `POST Recommendation/Train`.
+
+```json
+{
+  "rows": 2953,
+  "trainRows": 2302,
+  "testRows": 591,
+  "testFrom": "2026-09-22T00:00:00Z",
+  "microAccuracy": 0.682,
+  "macroAccuracy": 0.707,
+  "logLoss": 0.749,
+  "notEnoughHistory": false
+}
+```
+
+How the split came out:
+
+| Part     | Snapshot weeks             | Rows  | `None` | `Hardware` | `Software` | `Both` |
+| -------- | -------------------------- | ----- | ------ | ---------- | ---------- | ------ |
+| Training | 39 (2025-12-16 – 2026-09-08) | 2,302 | 49.3 % | 28.2 %     | 16.4 %     | 6.0 %  |
+| Gap      | 1 (2026-09-15)             | 60    | –      | –          | –          | –      |
+| Test     | 10 (2026-09-22 – 2026-11-24) | 591   | 52.8 % | 28.3 %     | 14.7 %     | 4.2 %  |
+
+All 50 weekly snapshots are used exactly once: 39 + 1 + 10. The last training snapshot (2026-09-08) looks ahead to 2026-09-22, the first test day, so no training label uses a report from the test period. Every test label also appears in training, so no test rows were dropped.
+
+Compared with simple baselines on the same test rows:
+
+| Metric          | Model | Always predict `None` | Predict the training class shares |
+| --------------- | ----- | --------------------- | --------------------------------- |
+| `microAccuracy` | 0.682 | 0.528                 | –                                 |
+| `macroAccuracy` | 0.707 | 0.250                 | –                                 |
+| `logLoss`       | 0.749 | –                     | 1.115                             |
+
+The model is right on 68.2 % of the test rows, while always guessing `None` is right on 52.8 %. The bigger difference is in macro accuracy: a constant `None` guess never finds a real problem (0.25), while the model recognises each class far more often (0.707). Its log loss is also well below that of a model that only knows how often each class occurs (1.115), so its probabilities, which drive the ranking, carry real information.
+
+The test data is generated relative to the day the database is created, and snapshots run up to 14 days before the day of training. A fresh install on another day therefore gives slightly different dates and rows. The procedure is the same, and with the fixed seed and a single thread the same data always gives the same metrics.
 
 ## 9. Scoring and ranking
 

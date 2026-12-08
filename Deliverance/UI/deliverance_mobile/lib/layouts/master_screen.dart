@@ -111,8 +111,29 @@ class _MasterScreenState extends State<MasterScreen> {
     }
   }
 
+  Widget _buildHeaderAction(bool isNotificationsScreen) {
+    if (isNotificationsScreen) {
+      return IconButton(
+        tooltip: "Close notifications",
+        onPressed: () => Navigator.maybePop(context),
+        icon: Icon(
+          Icons.close_rounded,
+          color: Theme.of(context).colorScheme.primary,
+          size: 36,
+        ),
+      );
+    }
+    return NotificationBell(
+      onPressed: () => _openScreen(context.read<GlobalData>(), "Notifications"),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isNotificationsScreen = checkTitle(
+      context.watch<GlobalData>(),
+      "Notifications",
+    );
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
@@ -126,42 +147,43 @@ class _MasterScreenState extends State<MasterScreen> {
           scrolledUnderElevation: 0,
           backgroundColor: Theme.of(context).colorScheme.surface,
           titleSpacing: 0,
-          actions: [
-            if (!_isDrawerOpen &&
-                !checkTitle(context.watch<GlobalData>(), "Notifications"))
-              Padding(
-                padding: const EdgeInsets.only(top: 15, right: 12),
-                child: NotificationBell(
-                  onPressed: () =>
-                      _openScreen(context.read<GlobalData>(), "Notifications"),
-                ),
-              ),
-          ],
           title: Visibility(
             visible: !_isDrawerOpen,
             child: SizedBox(
               width: double.infinity,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 15),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 56,
-                      minHeight: 56,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isDrawerOpen = !_isDrawerOpen;
-                      });
-                    },
-                    icon: Icon(
-                      Icons.menu_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                      size: 70,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 15),
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 56,
+                          minHeight: 56,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _isDrawerOpen = !_isDrawerOpen;
+                          });
+                        },
+                        icon: Icon(
+                          Icons.menu_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 70,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 15, right: 12),
+                      child: _buildHeaderAction(isNotificationsScreen),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -324,7 +346,7 @@ class _MasterScreenState extends State<MasterScreen> {
         ],
       ),
       floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: 80),
+        padding: EdgeInsets.only(bottom: 40),
         child: Visibility(
           visible: _isDrawerOpen,
           child: FloatingActionButton.large(

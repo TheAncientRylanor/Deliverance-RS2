@@ -353,6 +353,18 @@ class _LocationStepState extends State<LocationStep> {
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                     Row(
+                      spacing: 8,
+                      children: [
+                        _OpenReportBadge(),
+                        Expanded(
+                          child: Text(
+                            "Device that already has an open report",
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
                       children: [
                         Checkbox(
                           value: isChecked,
@@ -470,14 +482,28 @@ class _LocationStepState extends State<LocationStep> {
                       });
                     }
                   },
-                  icon: SvgPicture.asset(
-                    iconForType(device.type ?? ''),
-                    width: 40.0,
-                    height: 40.0,
-                    colorFilter: ColorFilter.mode(
-                      Colors.white,
-                      BlendMode.srcIn,
-                    ),
+                  tooltip: device.hasOpenReport == true
+                      ? "${device.name ?? 'Device'} already has an open report"
+                      : null,
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      SvgPicture.asset(
+                        iconForType(device.type ?? ''),
+                        width: 40.0,
+                        height: 40.0,
+                        colorFilter: ColorFilter.mode(
+                          Colors.white,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                      if (device.hasOpenReport == true)
+                        Positioned(
+                          top: -4,
+                          right: -4,
+                          child: _OpenReportBadge(),
+                        ),
+                    ],
                   ),
                 ),
                 SizedBox(
@@ -494,6 +520,23 @@ class _LocationStepState extends State<LocationStep> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _OpenReportBadge extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: colors.error,
+        shape: BoxShape.circle,
+        border: Border.all(color: colors.surface, width: 2),
+      ),
+      child: Icon(Icons.priority_high, size: 11, color: colors.onError),
     );
   }
 }

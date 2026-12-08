@@ -33,8 +33,10 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
   bool _hasMore = false;
 
   static const _statusRefresh = Duration(seconds: 5);
+  static const _readyStatusRefresh = Duration(seconds: 10);
   ChatBotStatusInfo? _status;
   Timer? _statusTimer;
+  bool _isCheckingStatus = false;
 
   bool get _isOpeningConversation => _isLoadingMore && _chatBotList.isEmpty;
   bool get _isReady => _status?.isReady == true;
@@ -50,6 +52,8 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
   }
 
   Future<void> _checkStatus() async {
+    if (_isCheckingStatus) return;
+    _isCheckingStatus = true;
     _statusTimer?.cancel();
     ChatBotStatusInfo status;
     try {
@@ -59,12 +63,21 @@ class _ChatBotScreenState extends State<ChatBotScreen> {
         status: ChatBotStatus.starting,
         message: e.message,
       );
+    } catch (_) {
+      status = ChatBotStatusInfo(
+        status: ChatBotStatus.starting,
+        message: "Can't reach the server right now. Trying again...",
+      );
+    } finally {
+      _isCheckingStatus = false;
     }
     if (!mounted) return;
     setState(() => _status = status);
-    if (!status.isReady) {
-      _statusTimer = Timer(_statusRefresh, _checkStatus);
-    }
+    _statusTimer?.cancel();
+    _statusTimer = Timer(
+      status.isReady ? _readyStatusRefresh : _statusRefresh,
+      _checkStatus,
+    );
   }
 
   void _loadMoreIfNeeded() {

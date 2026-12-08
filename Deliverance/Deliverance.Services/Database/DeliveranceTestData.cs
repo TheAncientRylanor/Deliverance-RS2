@@ -60,6 +60,8 @@ namespace Deliverance.Services.Database
         private record TestDeviceProfile(int DeviceCount, IssueEnum? Issue, string[] FaultLogs,
             TestProblem[] Problems, string[] ClearComments);
 
+        private record SeededTestDevice(Office Office, Device Device, TestDeviceProfile Profile);
+
         private static readonly TestDeviceProfile[] TestDeviceProfiles =
         [
             new(18, null, [],
@@ -138,6 +140,7 @@ namespace Deliverance.Services.Database
             var devicesPerOffice = profiles.Length / TestOfficeNames.Length;
             var offices = new List<Office>();
             var reports = new List<Report>();
+            var seededDevices = new List<SeededTestDevice>();
 
             for (var o = 0; o < TestOfficeNames.Length; o++)
             {
@@ -170,10 +173,13 @@ namespace Deliverance.Services.Database
                     {
                         AddTestLogs(device.Scout, profiles[index], deviceReports, rnd, now);
                     }
+                    seededDevices.Add(new SeededTestDevice(office, device, profiles[index]));
                 }
                 office.NumOfDevices = office.Devices.Count;
                 office.NumOfScouts = office.Devices.Count(x => x.Scout != null);
             }
+            reports.AddRange(CreateCurrentMonthTestReports(seededDevices, admin, regularUser.UUID, rnd, clearRnd, now));
+
             await using var transaction = await Database.BeginTransactionAsync();
             Offices.AddRange(offices);
             Reports.AddRange(reports);
@@ -182,6 +188,7 @@ namespace Deliverance.Services.Database
 
             ReportStatistics.AddRange(
                 from report in reports
+                where report.Status != nameof(DraftReportState)
                 from officeReport in report.OfficeReports
                 from deviceReport in officeReport.DeviceReports
                 select new ReportStatistics
@@ -283,44 +290,83 @@ namespace Deliverance.Services.Database
         private static List<Report> CreateTestReports(Office office, Device device, TestDeviceProfile profile,
             User admin, Guid regularUserId, Random rnd, Random clearRnd, DateTime now)
         {
-            var isHealthy = profile.Issue == null;
-            var count = isHealthy ? rnd.Next(2, 7) : rnd.Next(22, 33);
+            var count = profile.Issue == null ? rnd.Next(2, 7) : rnd.Next(22, 33);
             var reports = new List<Report>();
 
             for (var i = 0; i < count; i++)
             {
                 var ageInDays = rnd.NextDouble() * 365;
-                var problem = profile.Problems[rnd.Next(profile.Problems.Length)];
-                var status = PickTestReportStatus(ageInDays, rnd);
+                reports.Add(CreateTestReport(office, device, profile, admin, regularUserId, ageInDays, rnd, clearRnd, now));
+            }
+            return reports;
+        }
 
-                var report = new Report
+        private static Report CreateTestReport(Office office, Device device, TestDeviceProfile profile,
+            User admin, Guid regularUserId, double ageInDays, Random rnd, Random clearRnd, DateTime now)
+        {
+            var isHealthy = profile.Issue == null;
+            var problem = profile.Problems[rnd.Next(profile.Problems.Length)];
+            var status = PickTestReportStatus(ageInDays, rnd);
+
+            var report = new Report
+            {
+                ReportName = problem.Title,
+                Status = status,
+                DateReported = now.AddDays(-ageInDays),
+                Severity = (SeverityEnum)rnd.Next(isHealthy ? 1 : 3, isHealthy ? 4 : 6),
+                IssueType = rnd.NextDouble() < 0.05 ? null : profile.Issue ?? (IssueEnum)rnd.Next(1, 4),
+                Detail = problem.Detail,
+                UserUUID = rnd.NextDouble() < 0.7 ? regularUserId : admin.UUID,
+                Comment = status == nameof(ClearedReportState)
+                    ? profile.ClearComments[rnd.Next(profile.ClearComments.Length)]
+                    : null,
+                OfficeReports =
                 {
-                    ReportName = problem.Title,
-                    Status = status,
-                    DateReported = now.AddDays(-ageInDays),
-                    Severity = (SeverityEnum)rnd.Next(isHealthy ? 1 : 3, isHealthy ? 4 : 6),
-                    IssueType = rnd.NextDouble() < 0.05 ? null : profile.Issue ?? (IssueEnum)rnd.Next(1, 4),
-                    Detail = problem.Detail,
-                    UserUUID = rnd.NextDouble() < 0.7 ? regularUserId : admin.UUID,
-                    Comment = status == nameof(ClearedReportState)
-                        ? profile.ClearComments[rnd.Next(profile.ClearComments.Length)]
-                        : null,
-                    OfficeReports =
+                    new OfficeReport
                     {
-                        new OfficeReport
-                        {
-                            Office = office,
-                            NumReportedDevices = 1,
-                            DeviceReports = { new DeviceReport { Device = device, Detail = problem.Detail } },
-                        },
+                        Office = office,
+                        NumReportedDevices = 1,
+                        DeviceReports = { new DeviceReport { Device = device, Detail = problem.Detail } },
                     },
-                };
-                if (status == nameof(ClearedReportState))
+                },
+            };
+            if (status == nameof(ClearedReportState))
+            {
+                SetTestClearDetails(report, admin.Username, clearRnd, now);
+            }
+            AddTestHistory(report, admin, now);
+            return report;
+        }
+
+        private static List<Report> CreateCurrentMonthTestReports(List<SeededTestDevice> devices, User admin,
+            Guid regularUserId, Random rnd, Random clearRnd, DateTime now)
+        {
+            var faultyDevices = devices.Where(x => x.Profile.Issue != null).ToList();
+            var reports = new List<Report>();
+            var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+            for (var dayStart = monthStart; dayStart < now; dayStart = dayStart.AddDays(1))
+            {
+                var count = rnd.Next(2, 5);
+                for (var i = 0; i < count; i++)
                 {
-                    SetTestClearDetails(report, admin.Username, clearRnd, now);
+                    var date = dayStart.AddHours(7 + rnd.NextDouble() * 10);
+                    if (date >= now)
+                    {
+                        continue;
+                    }
+                    var pick = rnd.NextDouble() < 0.75 && faultyDevices.Count > 0
+                        ? faultyDevices[rnd.Next(faultyDevices.Count)]
+                        : devices[rnd.Next(devices.Count)];
+                    var ageInDays = (now - date).TotalDays;
+                    var report = CreateTestReport(pick.Office, pick.Device, pick.Profile, admin, regularUserId,
+                        ageInDays, rnd, clearRnd, now);
+                    if (pick.Device.Scout != null && pick.Profile.Issue != null)
+                    {
+                        AddTestFaultLogs(pick.Device.Scout, pick.Profile, report, rnd);
+                    }
+                    reports.Add(report);
                 }
-                AddTestHistory(report, admin, now);
-                reports.Add(report);
             }
             return reports;
         }
@@ -385,11 +431,7 @@ namespace Deliverance.Services.Database
 
             foreach (var report in reports)
             {
-                var lines = rnd.Next(3, 6);
-                for (var i = 0; i < lines; i++)
-                {
-                    AddTestLog(scout, profile.FaultLogs, report.DateReported.AddDays(-1 - rnd.NextDouble() * 5), rnd);
-                }
+                AddTestFaultLogs(scout, profile, report, rnd);
             }
 
             if (rnd.NextDouble() < 0.75)
@@ -398,6 +440,15 @@ namespace Deliverance.Services.Database
                 {
                     AddTestLog(scout, profile.FaultLogs, now.AddDays(-rnd.NextDouble() * 6), rnd);
                 }
+            }
+        }
+
+        private static void AddTestFaultLogs(Scout scout, TestDeviceProfile profile, Report report, Random rnd)
+        {
+            var lines = rnd.Next(3, 6);
+            for (var i = 0; i < lines; i++)
+            {
+                AddTestLog(scout, profile.FaultLogs, report.DateReported.AddDays(-1 - rnd.NextDouble() * 5), rnd);
             }
         }
 

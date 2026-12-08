@@ -15,6 +15,7 @@ namespace Deliverance.WebAPI.Controllers
         }
 
         [HttpPut("Seen/{id}")]
+        [Authorize(Policy = AuthorizationPolicies.Admin)]
         public async Task<ActionResult<ReportResponse>> Seen(int id)
         {
             var userId = User.GetUserId();
@@ -23,6 +24,7 @@ namespace Deliverance.WebAPI.Controllers
         }
 
         [HttpPut("Clear/{id}")]
+        [Authorize(Policy = AuthorizationPolicies.Admin)]
         public async Task<ActionResult<ReportResponse>> Clear(int id, [FromBody] ReportClearRequest request)
         {
             var userId = User.GetUserId();

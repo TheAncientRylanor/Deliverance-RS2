@@ -23,6 +23,7 @@ Devices _$DevicesFromJson(Map<String, dynamic> json) => Devices(
   manufacturer: json['manufacturer'] as String?,
   timesReported: (json['timesReported'] as num?)?.toInt(),
   hasOpenReport: json['hasOpenReport'] as bool?,
+  hasOwnOpenReport: json['hasOwnOpenReport'] as bool?,
 );
 
 Map<String, dynamic> _$DevicesToJson(Devices instance) => <String, dynamic>{
@@ -34,4 +35,5 @@ Map<String, dynamic> _$DevicesToJson(Devices instance) => <String, dynamic>{
   'manufacturer': instance.manufacturer,
   'timesReported': instance.timesReported,
   'hasOpenReport': instance.hasOpenReport,
+  'hasOwnOpenReport': instance.hasOwnOpenReport,
 };

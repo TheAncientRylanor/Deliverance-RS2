@@ -36,57 +36,57 @@ class HelpButton extends StatelessWidget {
           ),
           foregroundColor: colorScheme.primary,
         ),
-        onPressed: () => showHelpSheet(context, title, sections),
+        onPressed: () => showHelpDialog(context, title, sections),
         icon: const Icon(Icons.question_mark),
       ),
     );
   }
 }
 
-Future<void> showHelpSheet(
+Future<void> showHelpDialog(
   BuildContext context,
   String title,
   List<HelpSection> sections,
 ) {
   final theme = Theme.of(context);
-  return showModalBottomSheet<void>(
+  return showDialog<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    backgroundColor: theme.colorScheme.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      side: BorderSide(color: theme.colorScheme.primary, width: 1.5),
-    ),
-    builder: (context) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+    builder: (context) => Dialog(
+      backgroundColor: theme.colorScheme.surface,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.colorScheme.primary, width: 1.5),
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 20,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 8,
-              children: [
-                Icon(Icons.help_outline, color: theme.colorScheme.primary),
-                Flexible(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
-            for (final section in sections) HelpSectionView(section),
-            PrimaryButton(
-              width: null,
-              onPressed: () => Navigator.of(context).pop(),
-              label: "OK",
-            ),
-          ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 20,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  Icon(Icons.help_outline, color: theme.colorScheme.primary),
+                  Flexible(
+                    child: Text(title, style: theme.textTheme.titleMedium),
+                  ),
+                ],
+              ),
+              for (final section in sections) HelpSectionView(section),
+              PrimaryButton(
+                width: null,
+                onPressed: () => Navigator.of(context).pop(),
+                label: "OK",
+              ),
+            ],
+          ),
         ),
       ),
     ),

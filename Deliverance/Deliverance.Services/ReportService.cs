@@ -201,7 +201,10 @@ namespace Deliverance.Services
             });
 
             await _notificationService.PushAsync(notifications);
-            await _reportEventPublisher.PublishAsync(new ReportChangedMessage { ReportId = inserted.Id, Type = ChangeType.Created });
+            if (!request.IsDraft)
+            {
+                await _reportEventPublisher.PublishAsync(new ReportChangedMessage { ReportId = inserted.Id, Type = ChangeType.Created });
+            }
             return await GetByIdAsync(inserted.Id, userId);
         }
 
@@ -232,7 +235,11 @@ namespace Deliverance.Services
             });
 
             await _notificationService.PushAsync(notifications);
-            await _reportEventPublisher.PublishAsync(new ReportChangedMessage { ReportId = id, Type = ChangeType.Updated });
+            var staysDraft = status == nameof(DraftReportState) && request.IsDraft;
+            if (!staysDraft)
+            {
+                await _reportEventPublisher.PublishAsync(new ReportChangedMessage { ReportId = id, Type = ChangeType.Updated });
+            }
             return await GetByIdAsync(id, userId, isAdmin);
         }
 

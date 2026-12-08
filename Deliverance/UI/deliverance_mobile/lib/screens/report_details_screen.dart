@@ -15,7 +15,7 @@ class ReportDetailsScreen extends StatefulWidget {
 }
 
 class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
-  static final _dateFormat = DateFormat('yyyy-MM-dd HH:mm');
+  static final _dateFormat = DateFormat('dd.MM.yyyy HH:mm');
 
   late final TextEditingController _locationController;
   late final TextEditingController _devicesController;

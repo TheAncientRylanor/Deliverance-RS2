@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-final _dateTimeFormat = DateFormat('yyyy-MM-dd HH:mm');
+final _dateTimeFormat = DateFormat('dd.MM.yyyy HH:mm');
 final _fileDateFormat = DateFormat('yyyy-MM-dd');
 
 Future<void> showReportActivityPdfDialog(BuildContext context) {

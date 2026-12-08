@@ -33,6 +33,7 @@ namespace Deliverance.Services.Database
         public DbSet<ScoutCommand> ScoutCommands { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<PasswordResetCode> PasswordResetCodes { get; set; }
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {
             configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();

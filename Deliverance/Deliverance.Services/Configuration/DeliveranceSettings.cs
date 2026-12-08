@@ -27,13 +27,7 @@ namespace Deliverance.Services.Configuration
                 ScoutTokenLifetime = TimeSpan.FromMinutes(configuration.GetRequiredInt("SCOUT_TOKEN_DURATION_MINUTES")),
                 ScoutEnrollmentTokenLifetime = TimeSpan.FromMinutes(configuration.GetRequiredInt("SCOUT_ENROLLMENT_TOKEN_DURATION_MINUTES")),
             },
-            RabbitMq = new RabbitMqSettings
-            {
-                HostName = configuration.GetRequired("RABBITMQ_HOST"),
-                Port = configuration.GetRequiredInt("RABBITMQ_PORT"),
-                UserName = configuration.GetRequired("RABBITMQ_USERNAME"),
-                Password = configuration.GetRequired("RABBITMQ_PASSWORD"),
-            },
+            RabbitMq = RabbitMqSettings.Load(configuration),
             Ollama = new OllamaSettings
             {
                 BaseUrl = configuration.GetRequiredUri("OLLAMA_BASE_URL"),
@@ -61,6 +55,14 @@ namespace Deliverance.Services.Configuration
         public required int Port { get; init; }
         public required string UserName { get; init; }
         public required string Password { get; init; }
+
+        public static RabbitMqSettings Load(IConfiguration configuration) => new()
+        {
+            HostName = configuration.GetRequired("RABBITMQ_HOST"),
+            Port = configuration.GetRequiredInt("RABBITMQ_PORT"),
+            UserName = configuration.GetRequired("RABBITMQ_USERNAME"),
+            Password = configuration.GetRequired("RABBITMQ_PASSWORD"),
+        };
     }
 
     public sealed class OllamaSettings
@@ -70,7 +72,7 @@ namespace Deliverance.Services.Configuration
         public required TimeSpan Timeout { get; init; }
     }
 
-    internal static class ConfigurationExtensions
+    public static class ConfigurationExtensions
     {
         public static byte[] GetSigningKeyBytes(this IConfiguration configuration)
         {

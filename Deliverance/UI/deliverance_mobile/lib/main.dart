@@ -8,6 +8,7 @@ import 'package:deliverance_mobile/providers/occurrence_provider.dart';
 import 'package:deliverance_mobile/providers/office_provider.dart';
 import 'package:deliverance_mobile/providers/report_provider.dart';
 import 'package:deliverance_mobile/providers/user_provider.dart';
+import 'package:deliverance_mobile/screens/forgot_password_screen.dart';
 import 'package:deliverance_mobile/screens/home_screen.dart';
 import 'package:deliverance_mobile/screens/register_screen.dart';
 import 'package:deliverance_mobile/themes/font_theme.dart';
@@ -185,6 +186,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                   : Icons.visibility_rounded,
                               color: Theme.of(context).colorScheme.primary,
                             ),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const ForgotPasswordScreen(),
+                              ),
+                            ),
+                            child: const Text("Forgot password?"),
                           ),
                         ),
                       ],

@@ -239,21 +239,45 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
               ),
             ),
           ),
-          Chip(label: Text(question.isActive ? "Active" : "Retired")),
+          Tooltip(
+            message: question.isActive ? "Retire" : "Make active again",
+            child: question.isActive
+                ? PrimaryButton(
+                    onPressed: isDisabled
+                        ? null
+                        : () => _toggleRetired(question),
+                    label: "Active",
+                    width: 130,
+                    height: 40,
+                  )
+                : SecondaryButton(
+                    onPressed: isDisabled
+                        ? null
+                        : () => _toggleRetired(question),
+                    label: "Retired",
+                    width: 130,
+                    height: 40,
+                  ),
+          ),
           if (isBusy)
-            const SizedBox(
+            SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: theme.colorScheme.primary,
+              ),
             )
           else ...[
             IconButton(
               tooltip: "Edit",
+              color: theme.colorScheme.primary,
               onPressed: isDisabled ? null : () => _editQuestion(question),
               icon: const Icon(Icons.edit),
             ),
             IconButton(
               tooltip: question.isActive ? "Retire" : "Make active again",
+              color: theme.colorScheme.primary,
               onPressed: isDisabled ? null : () => _toggleRetired(question),
               icon: Icon(
                 question.isActive ? Icons.archive_outlined : Icons.unarchive,
@@ -261,6 +285,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
             ),
             IconButton(
               tooltip: "Delete",
+              color: theme.colorScheme.primary,
               onPressed: isDisabled ? null : () => _deleteQuestion(question),
               icon: const Icon(Icons.delete),
             ),

@@ -1,34 +1,32 @@
-using Deliverance.Model.RabbitMessages;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
-using System.Text.Json;
 
 namespace Deliverance.Services.Messaging
 {
-    public sealed class RabbitMqReportEventSender : IAsyncDisposable
+    public sealed class RabbitMqMessageSender : IAsyncDisposable
     {
         private readonly IConnection _connection;
-        private readonly ILogger<RabbitMqReportEventSender> _logger;
+        private readonly ILogger<RabbitMqMessageSender> _logger;
         private readonly SemaphoreSlim _channelLock = new(1, 1);
         private IChannel? _channel;
 
-        public RabbitMqReportEventSender(IConnection connection, ILogger<RabbitMqReportEventSender> logger)
+        public RabbitMqMessageSender(IConnection connection, ILogger<RabbitMqMessageSender> logger)
         {
             _connection = connection;
             _logger = logger;
         }
 
-        public async Task SendWithRetryAsync(ReportChangedMessage message, CancellationToken cancellationToken)
+        public async Task SendWithRetryAsync(OutgoingMessage message, CancellationToken cancellationToken)
         {
             try
             {
                 await RetryBackoff.ExecuteAsync(
                     () => SendOnceAsync(message, cancellationToken),
                     (ex, attempt, delay) => _logger.LogWarning(ex,
-                        "Publishing {Type} for report {ReportId} failed (attempt {Attempt} of {MaxAttempts}), retrying in {Delay}s",
-                        message.Type, message.ReportId, attempt, RetryBackoff.MaxAttempts, delay.TotalSeconds),
+                        "Publishing {Description} failed (attempt {Attempt} of {MaxAttempts}), retrying in {Delay}s",
+                        message.Description, attempt, RetryBackoff.MaxAttempts, delay.TotalSeconds),
                     cancellationToken);
-                _logger.LogInformation("Published {Type} for report {ReportId}", message.Type, message.ReportId);
+                _logger.LogInformation("Published {Description}", message.Description);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -37,12 +35,12 @@ namespace Deliverance.Services.Messaging
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "Gave up publishing {Type} for report {ReportId} after {MaxAttempts} attempts. Its statistics are out of date until the report changes again.",
-                    message.Type, message.ReportId, RetryBackoff.MaxAttempts);
+                    "Gave up publishing {Description} after {MaxAttempts} attempts.",
+                    message.Description, RetryBackoff.MaxAttempts);
             }
         }
 
-        private async Task SendOnceAsync(ReportChangedMessage message, CancellationToken cancellationToken)
+        private async Task SendOnceAsync(OutgoingMessage message, CancellationToken cancellationToken)
         {
             await _channelLock.WaitAsync(cancellationToken);
             try
@@ -54,17 +52,16 @@ namespace Deliverance.Services.Messaging
                         await _channel.DisposeAsync();
                     }
                     _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
-                    await _channel.ExchangeDeclareAsync(RabbitMqConstants.ReportEventsExchange, ExchangeType.Fanout,
-                        durable: true, cancellationToken: cancellationToken);
+                    await RabbitMqTopology.DeclareReportEventsAsync(_channel, cancellationToken);
+                    await RabbitMqTopology.DeclareEmailAsync(_channel, cancellationToken);
                 }
 
-                var body = JsonSerializer.SerializeToUtf8Bytes(message);
                 await _channel.BasicPublishAsync(
-                    exchange: RabbitMqConstants.ReportEventsExchange,
-                    routingKey: string.Empty,
+                    exchange: message.Exchange,
+                    routingKey: message.RoutingKey,
                     mandatory: false,
                     basicProperties: new BasicProperties { Persistent = true },
-                    body: body,
+                    body: message.Body,
                     cancellationToken: cancellationToken);
             }
             finally
