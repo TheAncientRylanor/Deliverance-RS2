@@ -53,10 +53,37 @@ class _DeviceReportStepState extends State<DeviceReportStep> {
     final times = widget._selectedDevice.timesReported;
     if (times == null) return "Unknown";
     if (times == 0) return "No";
-    final count = times == 1 ? "Yes, once" : "Yes, $times times";
-    return widget._selectedDevice.hasOpenReport == true
-        ? "$count, one still open"
-        : count;
+    return times == 1 ? "Yes, once" : "Yes, $times times";
+  }
+
+  String get _openReport {
+    final device = widget._selectedDevice;
+    if (device.hasOpenReport == null) return "Unknown";
+    if (device.hasOwnOpenReport == true) return "Yes, yours";
+    if (device.hasOpenReport == true) return "Yes, by another user";
+    return "No";
+  }
+
+  TableRow _buildInfoRow(String label, String value, TextStyle? style) {
+    return TableRow(
+      children: [
+        TableCell(
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Text(
+              label,
+              style: style?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+        TableCell(
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Text(value, style: style),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -142,7 +169,7 @@ class _DeviceReportStepState extends State<DeviceReportStep> {
                   child: Padding(
                     padding: EdgeInsets.all(8.0),
                     child: Text(
-                      'Reported before',
+                      'Reported by you before',
                       style: style?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -155,6 +182,7 @@ class _DeviceReportStepState extends State<DeviceReportStep> {
                 ),
               ],
             ),
+            _buildInfoRow('Open report', _openReport, style),
           ],
         ),
         CustomTextField(

@@ -2,6 +2,7 @@ import 'package:deliverance_desktop/models/issue_enum.dart';
 import 'package:deliverance_desktop/models/search_models/report_search_object.dart';
 import 'package:deliverance_desktop/providers/office_provider.dart';
 import 'package:deliverance_desktop/utils/api_client_exception.dart';
+import 'package:deliverance_desktop/widgets/custom_date_time_picker.dart';
 import 'package:deliverance_desktop/widgets/custom_drop_down.dart';
 import 'package:deliverance_desktop/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
@@ -80,8 +81,8 @@ class _ReportFiltersBarState extends State<ReportFiltersBar> {
     final from = widget.searchObject.dateFrom;
     final to = widget.searchObject.dateTo;
     final now = DateTime.now();
-    final range = await showDateRangePicker(
-      context: context,
+    final range = await pickDateRange(
+      context,
       firstDate: DateTime(2020),
       lastDate: DateTime(now.year, now.month, now.day),
       initialDateRange: from == null || to == null
@@ -157,10 +158,15 @@ class _ReportFiltersBarState extends State<ReportFiltersBar> {
             controller: _periodController,
             readOnly: true,
             labelText: "Time period",
-            prefixIcon: const Icon(Icons.date_range, size: 30),
+            prefixIcon: Icon(
+              Icons.date_range,
+              size: 30,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             suffixIcon: hasPeriod
                 ? IconButton(
                     onPressed: _clearPeriod,
+                    color: Theme.of(context).colorScheme.primary,
                     icon: const Icon(Icons.close, size: 30),
                   )
                 : null,

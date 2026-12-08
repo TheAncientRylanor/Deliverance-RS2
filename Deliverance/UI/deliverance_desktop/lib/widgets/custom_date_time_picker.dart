@@ -33,15 +33,35 @@ Future<DateTime?> pickDateAndTime(
   );
 }
 
+Future<DateTimeRange?> pickDateRange(
+  BuildContext context, {
+  DateTimeRange? initialDateRange,
+  required DateTime firstDate,
+  required DateTime lastDate,
+}) {
+  return showDateRangePicker(
+    context: context,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    initialDateRange: initialDateRange,
+    builder: (context, child) => _ThemedPicker(isRange: true, child: child),
+  );
+}
+
 class _ThemedPicker extends StatelessWidget {
   final Widget? child;
-  const _ThemedPicker({required this.child});
+  final bool isRange;
+  const _ThemedPicker({required this.child, this.isRange = false});
+
+  static const _rangeDialogMaxSize = Size(520, 680);
+  static const _rangeDialogMargin = 48.0;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
-    return Theme(
+    final themed = Theme(
       data: Theme.of(context).copyWith(
         colorScheme: colorScheme,
         dialogTheme: DialogThemeData(
@@ -76,6 +96,21 @@ class _ThemedPicker extends StatelessWidget {
                 : Colors.transparent,
           ),
           rangePickerBackgroundColor: colorScheme.surface,
+          rangePickerHeaderBackgroundColor: colorScheme.surface,
+          rangePickerHeaderForegroundColor: colorScheme.primary,
+          rangePickerHeaderHelpStyle: textTheme.labelLarge?.copyWith(
+            color: colorScheme.primary,
+          ),
+          rangePickerHeaderHeadlineStyle: textTheme.headlineSmall?.copyWith(
+            color: colorScheme.primary,
+          ),
+          rangeSelectionBackgroundColor: colorScheme.primary.withValues(
+            alpha: 0.2,
+          ),
+          rangePickerShape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(5),
+            side: BorderSide(color: colorScheme.outline),
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(5),
             side: BorderSide(color: colorScheme.outline),
@@ -97,11 +132,59 @@ class _ThemedPicker extends StatelessWidget {
             side: BorderSide(color: colorScheme.outline),
           ),
         ),
+        appBarTheme: const AppBarThemeData(
+          toolbarHeight: 76,
+          actionsPadding: EdgeInsets.only(right: 12),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(foregroundColor: colorScheme.primary),
+        ),
+        actionIconTheme: ActionIconThemeData(
+          closeButtonIconBuilder: (context) =>
+              Icon(Icons.close, size: 34, color: colorScheme.primary),
+        ),
         textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(foregroundColor: colorScheme.primary),
+          style: isRange
+              ? TextButton.styleFrom(
+                  backgroundColor: colorScheme.outline,
+                  disabledBackgroundColor: colorScheme.outline.withValues(
+                    alpha: 0.4,
+                  ),
+                  minimumSize: const Size(100, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  side: BorderSide(color: colorScheme.surface),
+                  foregroundBuilder: (context, states, child) =>
+                      DefaultTextStyle.merge(
+                        style: TextStyle(color: colorScheme.secondary),
+                        child: child!,
+                      ),
+                )
+              : TextButton.styleFrom(foregroundColor: colorScheme.primary),
         ),
       ),
       child: child!,
+    );
+
+    if (!isRange) return themed;
+
+    final mediaQuery = MediaQuery.of(context);
+    final screen = mediaQuery.size;
+    final dialogSize = Size(
+      (screen.width - _rangeDialogMargin).clamp(
+        280.0,
+        _rangeDialogMaxSize.width,
+      ),
+      (screen.height - _rangeDialogMargin).clamp(
+        300.0,
+        _rangeDialogMaxSize.height,
+      ),
+    );
+    return MediaQuery(
+      data: mediaQuery.copyWith(size: dialogSize),
+      child: themed,
     );
   }
 }

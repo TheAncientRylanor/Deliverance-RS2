@@ -136,6 +136,16 @@ namespace Deliverance.Services.Database
             .HasPrincipalKey(u => u.UUID)
             .OnDelete(DeleteBehavior.NoAction);
 
+            modelBuilder.Entity<PasswordResetCode>(entity =>
+            {
+                entity.HasOne(c => c.User)
+                    .WithMany()
+                    .HasForeignKey(c => c.UserUUID)
+                    .HasPrincipalKey(u => u.UUID)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(c => new { c.UserUUID, c.CreatedAt });
+            });
+
             modelBuilder.Entity<ReportStatusChange>(entity =>
             {
                 entity.HasOne(c => c.Report)

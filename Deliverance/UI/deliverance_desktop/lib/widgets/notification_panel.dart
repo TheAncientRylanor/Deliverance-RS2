@@ -119,7 +119,7 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isRead = notification.isRead;
-    final date = DateFormat('dd/MM/yyyy HH:mm').format(notification.createdAt);
+    final date = DateFormat('dd.MM.yyyy HH:mm').format(notification.createdAt);
 
     return Material(
       color: isRead ? Colors.transparent : theme.colorScheme.surfaceContainer,

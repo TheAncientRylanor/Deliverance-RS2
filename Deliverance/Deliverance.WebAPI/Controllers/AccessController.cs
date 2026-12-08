@@ -13,11 +13,14 @@ namespace Deliverance.WebAPI.Controllers
     {
         private readonly IAccessManager _accessManager;
         private readonly IUserService _userService;
+        private readonly IPasswordResetService _passwordResetService;
 
-        public AccessController(IAccessManager accessManager, IUserService userService)
+        public AccessController(IAccessManager accessManager, IUserService userService,
+            IPasswordResetService passwordResetService)
         {
             _accessManager = accessManager;
             _userService = userService;
+            _passwordResetService = passwordResetService;
         }
 
         [AllowAnonymous]
@@ -61,6 +64,22 @@ namespace Deliverance.WebAPI.Controllers
         public async Task<bool> CheckUsername([FromQuery] string username)
         {
             return await _userService.IsUsernameUsed(username ?? string.Empty);
+        }
+
+        [AllowAnonymous]
+        [HttpPost("ForgotPassword")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+        {
+            await _passwordResetService.RequestCodeAsync(request);
+            return NoContent();
+        }
+
+        [AllowAnonymous]
+        [HttpPost("ResetPassword")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+        {
+            await _passwordResetService.ResetPasswordAsync(request);
+            return NoContent();
         }
 
         [HttpPost("ChangePassword")]

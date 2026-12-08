@@ -72,7 +72,7 @@ namespace Deliverance.Services
             }
 
             var deviceIds = devices.Select(x => x.Id).ToList();
-            var history = await _dbContext.DeviceReports
+            var ownHistory = await _dbContext.DeviceReports
                 .Where(dr => deviceIds.Contains(dr.DeviceId)
                     && dr.OfficeReport!.Report!.UserUUID == userId
                     && dr.OfficeReport.Report.Status != nameof(StatusEnum.DraftReportState))
@@ -81,16 +81,26 @@ namespace Deliverance.Services
                 {
                     DeviceId = g.Key,
                     TimesReported = g.Count(),
-                    HasOpenReport = g.Any(dr => dr.OfficeReport!.Report!.Status == nameof(StatusEnum.UnseenReportState)
+                    HasOwnOpenReport = g.Any(dr => dr.OfficeReport!.Report!.Status == nameof(StatusEnum.UnseenReportState)
                         || dr.OfficeReport.Report.Status == nameof(StatusEnum.SeenReportState)),
                 })
                 .ToDictionaryAsync(x => x.DeviceId);
 
+            var openDeviceIds = (await _dbContext.DeviceReports
+                .Where(dr => deviceIds.Contains(dr.DeviceId)
+                    && (dr.OfficeReport!.Report!.Status == nameof(StatusEnum.UnseenReportState)
+                        || dr.OfficeReport.Report.Status == nameof(StatusEnum.SeenReportState)))
+                .Select(dr => dr.DeviceId)
+                .Distinct()
+                .ToListAsync())
+                .ToHashSet();
+
             foreach (var device in devices)
             {
-                var deviceHistory = history.GetValueOrDefault(device.Id);
+                var deviceHistory = ownHistory.GetValueOrDefault(device.Id);
                 device.TimesReported = deviceHistory?.TimesReported ?? 0;
-                device.HasOpenReport = deviceHistory?.HasOpenReport ?? false;
+                device.HasOwnOpenReport = deviceHistory?.HasOwnOpenReport ?? false;
+                device.HasOpenReport = openDeviceIds.Contains(device.Id);
             }
         }
 

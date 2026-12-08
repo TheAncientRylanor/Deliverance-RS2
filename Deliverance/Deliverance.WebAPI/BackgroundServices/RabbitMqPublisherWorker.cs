@@ -2,14 +2,14 @@ using Deliverance.Services.Messaging;
 
 namespace Deliverance.WebAPI.BackgroundServices
 {
-    public class ReportEventPublisherWorker : BackgroundService
+    public class RabbitMqPublisherWorker : BackgroundService
     {
-        private readonly ReportEventQueue _queue;
-        private readonly RabbitMqReportEventSender _sender;
-        private readonly ILogger<ReportEventPublisherWorker> _logger;
+        private readonly OutgoingMessageQueue _queue;
+        private readonly RabbitMqMessageSender _sender;
+        private readonly ILogger<RabbitMqPublisherWorker> _logger;
 
-        public ReportEventPublisherWorker(ReportEventQueue queue, RabbitMqReportEventSender sender,
-            ILogger<ReportEventPublisherWorker> logger)
+        public RabbitMqPublisherWorker(OutgoingMessageQueue queue, RabbitMqMessageSender sender,
+            ILogger<RabbitMqPublisherWorker> logger)
         {
             _queue = queue;
             _sender = sender;
@@ -18,7 +18,7 @@ namespace Deliverance.WebAPI.BackgroundServices
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("Report event publisher started");
+            _logger.LogInformation("RabbitMQ publisher started");
             try
             {
                 await foreach (var message in _queue.Reader.ReadAllAsync(stoppingToken))
@@ -31,14 +31,12 @@ namespace Deliverance.WebAPI.BackgroundServices
                 var left = _queue.Reader.CanCount ? _queue.Reader.Count : 0;
                 if (left > 0)
                 {
-                    _logger.LogWarning(
-                        "Report event publisher stopped with {Count} unsent event(s); those reports' statistics update the next time they change",
-                        left);
+                    _logger.LogWarning("RabbitMQ publisher stopped with {Count} unsent message(s)", left);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogCritical(ex, "Report event publisher stopped unexpectedly. Report statistics won't update until the API restarts.");
+                _logger.LogCritical(ex, "RabbitMQ publisher stopped unexpectedly. Events and emails won't be sent until the API restarts.");
             }
         }
 

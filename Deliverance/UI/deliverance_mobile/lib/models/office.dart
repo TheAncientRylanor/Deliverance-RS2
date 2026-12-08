@@ -23,6 +23,7 @@ class Devices {
   final String? manufacturer;
   final int? timesReported;
   final bool? hasOpenReport;
+  final bool? hasOwnOpenReport;
 
   Devices({
     this.id,
@@ -33,6 +34,7 @@ class Devices {
     this.manufacturer,
     this.timesReported,
     this.hasOpenReport,
+    this.hasOwnOpenReport,
   });
 
   factory Devices.fromJson(Map<String, dynamic> json) =>

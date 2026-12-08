@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.ML;
 using Microsoft.ML.Data;
+using Microsoft.ML.Trainers;
 using System.Text.Json;
 
 namespace Deliverance.Services;
@@ -142,7 +143,8 @@ public class DeviceRecommendationService : IDeviceRecommendationService
             nameof(DeviceIssueInput.LogsLast7Days)))
         .Append(_ml.Transforms.NormalizeMinMax("NumFeatures"))
         .Append(_ml.Transforms.Concatenate("Features", "NumFeatures", "LogFeatures"))
-        .Append(_ml.MulticlassClassification.Trainers.SdcaMaximumEntropy())
+        .Append(_ml.MulticlassClassification.Trainers.SdcaMaximumEntropy(
+            new SdcaMaximumEntropyMulticlassTrainer.Options { NumberOfThreads = 1 }))
         .Append(_ml.Transforms.Conversion.MapKeyToValue("PredictedLabel"));
 
     public async Task<RecommendationTrainingResponse> TrainAsync(bool isAdmin)

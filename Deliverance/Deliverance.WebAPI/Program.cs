@@ -76,6 +76,7 @@ builder.Services.AddScoped<IScoutAccessManager, ScoutAccessManager>();
 builder.Services.AddScoped<IScoutService, ScoutService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPdfReportService, PdfReportService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 builder.Services.AddHttpClient<IChatBotService, ChatBotService>(client =>
 {
@@ -91,28 +92,22 @@ builder.Services.AddSignalR();
 
 builder.Services.AddSingleton<IConnection>(sp =>
 {
-    var factory = new ConnectionFactory
-    {
-        HostName = settings.RabbitMq.HostName,
-        Port = settings.RabbitMq.Port,
-        UserName = settings.RabbitMq.UserName,
-        Password = settings.RabbitMq.Password,
-        ClientProvidedName = "Deliverance.WebAPI",
-    };
     var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RabbitMQ");
-    return RabbitMqConnection.ConnectAsync(factory, logger).GetAwaiter().GetResult();
+    return RabbitMqConnection.ConnectAsync(settings.RabbitMq, "Deliverance.WebAPI", logger).GetAwaiter().GetResult();
 });
-builder.Services.AddSingleton<ReportEventQueue>();
-builder.Services.AddSingleton<IReportEventPublisher>(sp => sp.GetRequiredService<ReportEventQueue>());
-builder.Services.AddSingleton<RabbitMqReportEventSender>();
-builder.Services.AddHostedService<ReportEventPublisherWorker>();
-builder.Services.AddHostedService<ReportStatisticsConsumer>();
+builder.Services.AddSingleton<OutgoingMessageQueue>();
+builder.Services.AddSingleton<IReportEventPublisher>(sp => sp.GetRequiredService<OutgoingMessageQueue>());
+builder.Services.AddSingleton<IEmailPublisher>(sp => sp.GetRequiredService<OutgoingMessageQueue>());
+builder.Services.AddSingleton<RabbitMqMessageSender>();
+builder.Services.AddHostedService<RabbitMqPublisherWorker>();
 builder.Services.AddHostedService<ChatBotModelLoader>();
 builder.Services.AddScoped<IValidator<OccurrenceInsertRequest>, OccurrenceInsertValidator>();
 builder.Services.AddScoped<IValidator<OccurrenceUpdateRequest>, OccurrenceUpdateValidator>();
 builder.Services.AddScoped<IValidator<UserInsertRequest>, UserInsertValidator>();
 builder.Services.AddScoped<IValidator<UserUpdateRequest>, UserUpdateValidator>();
 builder.Services.AddScoped<IValidator<UserPasswordChangeRequest>, UserPasswordChangeValidator>();
+builder.Services.AddScoped<IValidator<ForgotPasswordRequest>, ForgotPasswordValidator>();
+builder.Services.AddScoped<IValidator<ResetPasswordRequest>, ResetPasswordValidator>();
 builder.Services.AddScoped<IValidator<ContactsInsertRequest>, ContactsInsertValidator>();
 builder.Services.AddScoped<IValidator<ContactsUpdateRequest>, ContactsUpdateValidator>();
 builder.Services.AddScoped<IValidator<UserUpdateRequest>, UserUpdateValidator>();

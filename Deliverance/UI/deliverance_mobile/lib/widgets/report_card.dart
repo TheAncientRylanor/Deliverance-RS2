@@ -142,7 +142,7 @@ class ReportCard extends StatelessWidget {
                               Icon(
                                 Icons.date_range,
                                 size: 25,
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                               Expanded(
                                 child: Text(

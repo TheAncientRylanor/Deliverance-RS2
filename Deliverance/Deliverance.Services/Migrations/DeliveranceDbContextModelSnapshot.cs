@@ -527,6 +527,41 @@ namespace Deliverance.Services.Migrations
                     b.ToTable("OfficeReports");
                 });
 
+            modelBuilder.Entity("Deliverance.Services.Database.PasswordResetCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserUUID")
+                        .HasColumnType("UNIQUEIDENTIFIER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserUUID", "CreatedAt");
+
+                    b.ToTable("PasswordResetCodes");
+                });
+
             modelBuilder.Entity("Deliverance.Services.Database.RefreshTokens", b =>
                 {
                     b.Property<int>("Id")
@@ -1179,6 +1214,17 @@ namespace Deliverance.Services.Migrations
                     b.Navigation("Office");
 
                     b.Navigation("Report");
+                });
+
+            modelBuilder.Entity("Deliverance.Services.Database.PasswordResetCode", b =>
+                {
+                    b.HasOne("Deliverance.Services.Database.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserUUID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.RefreshTokens", b =>

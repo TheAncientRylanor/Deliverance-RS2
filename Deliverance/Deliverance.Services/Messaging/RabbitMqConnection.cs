@@ -1,3 +1,4 @@
+using Deliverance.Services.Configuration;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 
@@ -5,6 +6,16 @@ namespace Deliverance.Services.Messaging
 {
     public static class RabbitMqConnection
     {
+        public static Task<IConnection> ConnectAsync(RabbitMqSettings settings, string clientName, ILogger logger)
+            => ConnectAsync(new ConnectionFactory
+            {
+                HostName = settings.HostName,
+                Port = settings.Port,
+                UserName = settings.UserName,
+                Password = settings.Password,
+                ClientProvidedName = clientName,
+            }, logger);
+
         public static async Task<IConnection> ConnectAsync(ConnectionFactory factory, ILogger logger)
         {
             factory.AutomaticRecoveryEnabled = true;

@@ -40,6 +40,36 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> requestPasswordReset(String email) async {
+    final response = await http
+        .post(
+          Uri.parse("${_baseUrl}Access/ForgotPassword"),
+          headers: createHeaders(),
+          body: jsonEncode({"email": email}),
+        )
+        .timeout(const Duration(seconds: 20));
+    validateResponse(response);
+  }
+
+  Future<void> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    final response = await http
+        .post(
+          Uri.parse("${_baseUrl}Access/ResetPassword"),
+          headers: createHeaders(),
+          body: jsonEncode({
+            "email": email,
+            "code": code,
+            "newPassword": newPassword,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+    validateResponse(response);
+  }
+
   Future<void> changePassword(String oldPassword, String newPassword) async {
     var uri = Uri.parse("${_baseUrl}Access/ChangePassword");
     var body = jsonEncode({

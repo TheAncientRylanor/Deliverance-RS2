@@ -11,7 +11,7 @@ namespace Deliverance.WebAPI.Controllers
         public ReportStatisticsController(IReportStatisticsService reportStatisticsService) : base(reportStatisticsService)
         {
         }
-        [Authorize]
+        [Authorize(Policy = AuthorizationPolicies.Admin)]
         [HttpGet("GetStatistics")]
         public async Task<ReportStatisticsResponse> GetStats([FromQuery] ReportStatisticsSearchObject? search)
         {

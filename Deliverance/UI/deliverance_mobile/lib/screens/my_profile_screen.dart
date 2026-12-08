@@ -393,7 +393,7 @@ class _MyProfileScreen extends State<MyProfileScreen> {
                     ),
                     if (isReadOnly)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 40),
+                        padding: const EdgeInsets.only(bottom: 80),
                         child: TextButton.icon(
                           onPressed: _isLoggingOut
                               ? null
