@@ -18,11 +18,11 @@ class Office {
 class Devices {
   final int id;
   final String? name;
-  final String? officeName;
   final int? officeId;
   final double? positionX;
   final double? positionY;
-  final String? iconName;
+  final int? deviceTypeId;
+  @JsonKey(includeToJson: false)
   final String? type;
   final String? ipAddress;
   final String? macAddress;
@@ -38,11 +38,10 @@ class Devices {
   Devices({
     required this.id,
     this.name,
-    this.officeName,
     this.officeId,
     this.positionX,
     this.positionY,
-    this.iconName,
+    this.deviceTypeId,
     this.type,
     this.ipAddress,
     this.macAddress,

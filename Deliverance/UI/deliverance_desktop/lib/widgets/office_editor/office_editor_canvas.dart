@@ -1,3 +1,4 @@
+import 'package:deliverance_desktop/models/device_type.dart';
 import 'package:deliverance_desktop/utils/constants.dart';
 import 'package:deliverance_desktop/widgets/office_editor/placed_device.dart';
 import 'package:flutter/material.dart';
@@ -5,7 +6,7 @@ import 'package:flutter_svg/svg.dart';
 
 class OfficeEditorCanvas extends StatefulWidget {
   final List<PlacedDevice> devices;
-  final void Function(String type, Offset position) onDeviceDropped;
+  final void Function(DeviceType type, Offset position) onDeviceDropped;
   final void Function(PlacedDevice device, Offset position) onDeviceMoved;
   final void Function(PlacedDevice device) onDeviceTapped;
   final bool isReadOnly;
@@ -39,7 +40,7 @@ class _OfficeEditorCanvasState extends State<OfficeEditorCanvas> {
     return Offset(fraction.dx.clamp(0.0, maxX), fraction.dy.clamp(0.0, maxY));
   }
 
-  void _handleDrop(DragTargetDetails<String> details) {
+  void _handleDrop(DragTargetDetails<DeviceType> details) {
     final box = _canvasKey.currentContext!.findRenderObject() as RenderBox;
     final local = box.globalToLocal(details.offset);
     final size = box.size;
@@ -51,7 +52,7 @@ class _OfficeEditorCanvasState extends State<OfficeEditorCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    return DragTarget<String>(
+    return DragTarget<DeviceType>(
       onWillAcceptWithDetails: (_) => !widget.isReadOnly,
       onAcceptWithDetails: _handleDrop,
       builder: (context, _, _) => LayoutBuilder(

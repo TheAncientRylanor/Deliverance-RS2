@@ -10,14 +10,14 @@ namespace Deliverance.Worker
     {
         private const int MaxLoggedBodyLength = 1000;
 
-        private readonly IConnection _connection;
+        private readonly RabbitMqConnectionProvider _connectionProvider;
         private readonly IHostApplicationLifetime _lifetime;
         private IChannel? _channel;
 
-        protected RabbitMqConsumer(IConnection connection, IServiceScopeFactory scopeFactory,
+        protected RabbitMqConsumer(RabbitMqConnectionProvider connectionProvider, IServiceScopeFactory scopeFactory,
             IHostApplicationLifetime lifetime, ILogger logger)
         {
-            _connection = connection;
+            _connectionProvider = connectionProvider;
             _lifetime = lifetime;
             ScopeFactory = scopeFactory;
             Logger = logger;
@@ -67,7 +67,8 @@ namespace Deliverance.Worker
             {
                 await _channel.DisposeAsync();
             }
-            var channel = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
+            var connection = await _connectionProvider.GetConnectionAsync(stoppingToken);
+            var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
             _channel = channel;
             channel.ChannelShutdownAsync += (_, args) =>
             {

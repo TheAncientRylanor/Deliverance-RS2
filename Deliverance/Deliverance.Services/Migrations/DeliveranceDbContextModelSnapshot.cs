@@ -207,9 +207,8 @@ namespace Deliverance.Services.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("IconName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("DeviceTypeId")
+                        .HasColumnType("int");
 
                     b.Property<string>("IpAddress")
                         .HasColumnType("nvarchar(max)");
@@ -233,10 +232,6 @@ namespace Deliverance.Services.Migrations
                     b.Property<int>("OfficeId")
                         .HasColumnType("int");
 
-                    b.Property<string>("OfficeName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<double>("PositionX")
                         .HasColumnType("float");
 
@@ -246,9 +241,6 @@ namespace Deliverance.Services.Migrations
                     b.Property<string>("SubnetMask")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Type")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -256,6 +248,8 @@ namespace Deliverance.Services.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeviceTypeId");
 
                     b.HasIndex("OfficeId");
 
@@ -339,6 +333,59 @@ namespace Deliverance.Services.Migrations
                         .IsUnique();
 
                     b.ToTable("DeviceReports");
+                });
+
+            modelBuilder.Entity("Deliverance.Services.Database.DeviceType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("DeviceTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Computer"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Laptop"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Server"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Switch"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Router"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Projector"
+                        });
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.ExecutionCommand", b =>
@@ -677,22 +724,6 @@ namespace Deliverance.Services.Migrations
                         .IsUnique();
 
                     b.ToTable("ReportOccurrences");
-                });
-
-            modelBuilder.Entity("Deliverance.Services.Database.ReportQuestion", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Question")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("ReportQuestions");
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.ReportStatistics", b =>
@@ -1129,11 +1160,19 @@ namespace Deliverance.Services.Migrations
 
             modelBuilder.Entity("Deliverance.Services.Database.Device", b =>
                 {
+                    b.HasOne("Deliverance.Services.Database.DeviceType", "DeviceType")
+                        .WithMany("Devices")
+                        .HasForeignKey("DeviceTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Deliverance.Services.Database.Office", "Office")
                         .WithMany("Devices")
                         .HasForeignKey("OfficeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("DeviceType");
 
                     b.Navigation("Office");
                 });
@@ -1413,6 +1452,11 @@ namespace Deliverance.Services.Migrations
                     b.Navigation("DeviceReports");
 
                     b.Navigation("Scout");
+                });
+
+            modelBuilder.Entity("Deliverance.Services.Database.DeviceType", b =>
+                {
+                    b.Navigation("Devices");
                 });
 
             modelBuilder.Entity("Deliverance.Services.Database.Occurrence", b =>

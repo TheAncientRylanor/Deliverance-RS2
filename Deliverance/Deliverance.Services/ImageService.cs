@@ -33,6 +33,21 @@ public static class ImageService
         return $"{UserProfilesFolder}/{fileName}";
     }
 
+    public static string CopyUserImage(string sourcePath, Guid userId, string storageRoot)
+    {
+        var sourceExtension = Path.GetExtension(sourcePath).ToLowerInvariant();
+        var format = Formats.FirstOrDefault(f => f.Extensions.Contains(sourceExtension))
+            ?? throw new InvalidOperationException($"{sourcePath} is not a JPG, PNG or WEBP image.");
+
+        var folderPath = Path.Combine(storageRoot, UserProfilesFolder);
+        Directory.CreateDirectory(folderPath);
+        DeleteExistingImage(userId, folderPath);
+
+        var fileName = $"{userId}{format.Extension}";
+        File.Copy(sourcePath, Path.Combine(folderPath, fileName));
+        return $"{UserProfilesFolder}/{fileName}";
+    }
+
     public static (string FilePath, string ContentType)? FindUserImage(Guid userId, string storageRoot)
     {
         var folderPath = Path.Combine(storageRoot, UserProfilesFolder);

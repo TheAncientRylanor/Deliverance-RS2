@@ -20,13 +20,8 @@ namespace Deliverance.Services.Validators
                 .NotEmpty().WithMessage("Name is required")
                 .Length(2, 50).WithMessage("Name must be 2 to 50 characters long");
 
-            RuleFor(x => x.Type)
-                .NotEmpty().WithMessage("Type is required")
-                .MaximumLength(50).WithMessage("Type cannot exceed 50 characters");
-
-            RuleFor(x => x.IconName)
-                .NotEmpty().WithMessage("Icon name is required")
-                .MaximumLength(50).WithMessage("Icon name cannot exceed 50 characters");
+            RuleFor(x => x.DeviceTypeId)
+                .GreaterThan(0).WithMessage("Choose a device type");
 
             RuleFor(x => x.IpAddress)
                 .Must(ip => string.IsNullOrEmpty(ip) || IpAddressRegex.IsMatch(ip))

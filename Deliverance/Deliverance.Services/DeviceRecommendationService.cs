@@ -299,7 +299,7 @@ public class DeviceRecommendationService : IDeviceRecommendationService
         {
             return [];
         }
-        var devices = await _dbContext.Devices.AsNoTracking().ToListAsync();
+        var devices = await _dbContext.Devices.AsNoTracking().Include(d => d.Office).ToListAsync();
         var (reports, logs) = await LoadHistoryAsync();
         var now = DateTime.UtcNow;
 
@@ -319,7 +319,7 @@ public class DeviceRecommendationService : IDeviceRecommendationService
         {
             return [];
         }
-        var devices = await _dbContext.Devices.AsNoTracking().ToListAsync();
+        var devices = await _dbContext.Devices.AsNoTracking().Include(d => d.Office).ToListAsync();
         var (reports, logs) = await LoadHistoryAsync();
         return ScoreDevices(model, devices, DateTime.UtcNow, reports, logs);
     }
@@ -327,7 +327,7 @@ public class DeviceRecommendationService : IDeviceRecommendationService
     public async Task<DeviceEvidenceResponse> GetDeviceEvidenceAsync(int deviceId, bool isAdmin)
     {
         EnsureAdmin(isAdmin);
-        var device = await _dbContext.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId)
+        var device = await _dbContext.Devices.AsNoTracking().Include(d => d.Office).FirstOrDefaultAsync(d => d.Id == deviceId)
             ?? throw new NotFoundException($"Device with id {deviceId} was not found.");
 
         var model = await GetModelAsync();
@@ -401,7 +401,7 @@ public class DeviceRecommendationService : IDeviceRecommendationService
                 {
                     DeviceId = device.Id,
                     DeviceName = device.Name,
-                    OfficeName = device.OfficeName,
+                    OfficeName = device.Office?.Name ?? string.Empty,
                     NeedsFixProbability = 1f - scores[noneIndex],
                     LikelyIssue = Enum.Parse<IssueEnum>(likely.label),
                     ReportsLast30Days = (int)inputs[i].ReportsLast30Days,

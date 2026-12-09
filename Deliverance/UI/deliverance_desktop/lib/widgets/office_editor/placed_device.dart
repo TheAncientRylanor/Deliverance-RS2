@@ -54,6 +54,7 @@ class DeviceDetails {
 
 class PlacedDevice {
   final int? id;
+  final int deviceTypeId;
   final String type;
   Offset position;
   DeviceDetails details;
@@ -61,6 +62,7 @@ class PlacedDevice {
 
   PlacedDevice({
     this.id,
+    required this.deviceTypeId,
     required this.type,
     required this.position,
     this.details = const DeviceDetails(),
@@ -69,6 +71,7 @@ class PlacedDevice {
 
   factory PlacedDevice.fromDevice(Devices device) => PlacedDevice(
     id: device.id,
+    deviceTypeId: device.deviceTypeId ?? 0,
     type: device.type ?? "",
     position: Offset(device.positionX ?? 0, device.positionY ?? 0),
     scout: device.scout,
@@ -83,14 +86,13 @@ class PlacedDevice {
     ),
   );
 
-  Devices toDevice(String officeName) => Devices(
+  Devices toDevice(int? officeId) => Devices(
     id: id ?? 0,
     name: details.name,
-    officeName: officeName,
+    officeId: officeId,
     positionX: position.dx,
     positionY: position.dy,
-    iconName: type.toLowerCase(),
-    type: type,
+    deviceTypeId: deviceTypeId,
     ipAddress: details.ipAddress,
     macAddress: details.macAddress,
     subnetMask: details.subnetMask,

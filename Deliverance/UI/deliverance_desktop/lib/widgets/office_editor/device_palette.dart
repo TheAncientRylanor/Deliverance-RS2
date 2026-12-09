@@ -1,7 +1,11 @@
+import 'package:deliverance_desktop/models/device_type.dart';
+import 'package:deliverance_desktop/providers/device_type_provider.dart';
+import 'package:deliverance_desktop/utils/api_client_exception.dart';
 import 'package:deliverance_desktop/utils/constants.dart';
 import 'package:deliverance_desktop/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:provider/provider.dart';
 
 class DevicePalette extends StatefulWidget {
   final bool isViewMode;
@@ -16,21 +20,38 @@ class _DevicePaletteState extends State<DevicePalette> {
   static const double _openWidth = 250;
   static const double _collapsedWidth = 80;
   static const Duration _animationDuration = Duration(milliseconds: 250);
-  static const List<String> _deviceTypes = [
-    "Computer",
-    "Laptop",
-    "Server",
-    "Switch",
-    "Router",
-  ];
 
   final _searchController = TextEditingController();
   bool _isOpen = true;
+  List<DeviceType> _deviceTypes = [];
+  bool _isLoading = true;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(() => setState(() {}));
+    _loadDeviceTypes();
+  }
+
+  Future<void> _loadDeviceTypes() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final result = await context.read<DeviceTypeProvider>().get();
+      if (!mounted) return;
+      setState(() => _deviceTypes = result.items ?? []);
+    } on ApiClientException catch (e) {
+      if (mounted) setState(() => _loadError = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError = "Couldn't load the device types.");
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -47,11 +68,32 @@ class _DevicePaletteState extends State<DevicePalette> {
     super.dispose();
   }
 
-  List<String> get _visibleTypes {
+  List<DeviceType> get _visibleTypes {
     final query = _searchController.text.trim().toLowerCase();
     return _deviceTypes
-        .where((type) => type.toLowerCase().contains(query))
+        .where((type) => type.name.toLowerCase().contains(query))
         .toList();
+  }
+
+  List<Widget> _buildTypeList(ThemeData theme, List<DeviceType> visibleTypes) {
+    if (_isLoading) {
+      return [const CircularProgressIndicator()];
+    }
+    if (_loadError != null) {
+      return [
+        Text(
+          _loadError!,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.labelSmall,
+        ),
+        TextButton(onPressed: _loadDeviceTypes, child: const Text("Retry")),
+      ];
+    }
+    return [
+      for (final type in visibleTypes) _PaletteItem(type: type),
+      if (visibleTypes.isEmpty)
+        Text("No matching devices", style: theme.textTheme.labelSmall),
+    ];
   }
 
   @override
@@ -92,9 +134,7 @@ class _DevicePaletteState extends State<DevicePalette> {
                 labelText: "Search device",
               ),
               const SizedBox(height: 50),
-              for (final type in visibleTypes) _PaletteItem(type: type),
-              if (visibleTypes.isEmpty)
-                Text("No matching devices", style: theme.textTheme.labelSmall),
+              ..._buildTypeList(theme, visibleTypes),
             ],
           ],
         ),
@@ -104,12 +144,12 @@ class _DevicePaletteState extends State<DevicePalette> {
 }
 
 class _PaletteItem extends StatelessWidget {
-  final String type;
+  final DeviceType type;
 
   const _PaletteItem({required this.type});
 
   Widget _icon(double size) => SvgPicture.asset(
-    iconForType(type),
+    iconForType(type.name),
     width: size,
     height: size,
     colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
@@ -120,13 +160,13 @@ class _PaletteItem extends StatelessWidget {
     return Column(
       spacing: 10,
       children: [
-        Draggable<String>(
+        Draggable<DeviceType>(
           data: type,
           feedback: Material(color: Colors.transparent, child: _icon(80)),
           childWhenDragging: Opacity(opacity: 0.3, child: _icon(50)),
           child: _icon(50),
         ),
-        Text(type, style: Theme.of(context).textTheme.labelMedium),
+        Text(type.name, style: Theme.of(context).textTheme.labelMedium),
       ],
     );
   }

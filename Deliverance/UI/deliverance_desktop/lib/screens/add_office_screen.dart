@@ -1,3 +1,4 @@
+import 'package:deliverance_desktop/models/device_type.dart';
 import 'package:deliverance_desktop/models/office.dart';
 import 'package:deliverance_desktop/providers/office_provider.dart';
 import 'package:deliverance_desktop/utils/api_client_exception.dart';
@@ -48,8 +49,12 @@ class _AddOfficeScreenState extends State<AddOfficeScreen> {
     );
   }
 
-  Future<void> _addDevice(String type, Offset position) async {
-    final device = PlacedDevice(type: type, position: position);
+  Future<void> _addDevice(DeviceType type, Offset position) async {
+    final device = PlacedDevice(
+      deviceTypeId: type.id,
+      type: type.name,
+      position: position,
+    );
     setState(() => _devices.add(device));
 
     final result = await _openDeviceDialog(device, isNew: true);
@@ -108,7 +113,9 @@ class _AddOfficeScreenState extends State<AddOfficeScreen> {
 
       final officeJson = Office(
         name: name,
-        devices: [for (final device in _devices) device.toDevice(name)],
+        devices: [
+          for (final device in _devices) device.toDevice(widget.office?.id),
+        ],
       ).toJson();
       try {
         if (_isEditing) {

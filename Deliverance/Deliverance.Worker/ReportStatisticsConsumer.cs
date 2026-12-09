@@ -10,9 +10,9 @@ namespace Deliverance.Worker
 {
     public class ReportStatisticsConsumer : RabbitMqConsumer<ReportChangedMessage>
     {
-        public ReportStatisticsConsumer(IConnection connection, IServiceScopeFactory scopeFactory,
+        public ReportStatisticsConsumer(RabbitMqConnectionProvider connectionProvider, IServiceScopeFactory scopeFactory,
             IHostApplicationLifetime lifetime, ILogger<ReportStatisticsConsumer> logger)
-            : base(connection, scopeFactory, lifetime, logger)
+            : base(connectionProvider, scopeFactory, lifetime, logger)
         {
         }
 

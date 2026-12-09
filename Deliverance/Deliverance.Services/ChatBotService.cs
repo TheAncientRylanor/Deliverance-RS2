@@ -354,7 +354,8 @@ namespace Deliverance.Services
 
             var devices = await _dbContext.Devices
                 .AsNoTracking()
-                .OrderBy(x => x.OfficeName).ThenBy(x => x.Name)
+                .Include(x => x.Office)
+                .OrderBy(x => x.Office!.Name).ThenBy(x => x.Name)
                 .Take(DevicesLimit)
                 .ToListAsync();
 
@@ -376,7 +377,7 @@ namespace Deliverance.Services
             }
             foreach (var device in devices)
             {
-                context.AppendLine($"- {device.Name} (office: {device.OfficeName}, type: {device.Type ?? "unknown"}, " +
+                context.AppendLine($"- {device.Name} (office: {device.Office?.Name ?? "unknown"}, type: {device.DeviceType?.Name ?? "unknown"}, " +
                     $"OS: {device.OS ?? "unknown"}, manufacturer: {device.Manufacturer ?? "unknown"}, IP: {device.IpAddress ?? "unknown"})");
             }
 
@@ -402,7 +403,7 @@ namespace Deliverance.Services
             var device = await _dbContext.Devices
                 .AsNoTracking()
                 .Where(x => x.Id == deviceId)
-                .Select(x => new { x.Name, x.OfficeName })
+                .Select(x => new { x.Name, OfficeName = x.Office!.Name })
                 .FirstAsync();
 
             var prompt = new StringBuilder();

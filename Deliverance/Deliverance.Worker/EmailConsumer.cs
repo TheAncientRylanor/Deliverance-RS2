@@ -11,9 +11,9 @@ namespace Deliverance.Worker
     {
         private readonly SmtpSettings _smtpSettings;
 
-        public EmailConsumer(IConnection connection, IServiceScopeFactory scopeFactory,
+        public EmailConsumer(RabbitMqConnectionProvider connectionProvider, IServiceScopeFactory scopeFactory,
             IHostApplicationLifetime lifetime, SmtpSettings smtpSettings, ILogger<EmailConsumer> logger)
-            : base(connection, scopeFactory, lifetime, logger)
+            : base(connectionProvider, scopeFactory, lifetime, logger)
         {
             _smtpSettings = smtpSettings;
         }

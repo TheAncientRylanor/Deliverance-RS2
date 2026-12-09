@@ -45,6 +45,20 @@ namespace Deliverance.Services.Database
             .HasForeignKey(d => d.OfficeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+            modelBuilder.Entity<Device>()
+            .HasOne(d => d.DeviceType)
+            .WithMany(t => t.Devices)
+            .HasForeignKey(d => d.DeviceTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Device>()
+            .Navigation(d => d.DeviceType)
+            .AutoInclude();
+
+            modelBuilder.Entity<DeviceType>()
+            .HasIndex(t => t.Name)
+            .IsUnique();
+
             modelBuilder.Entity<Scout>()
             .HasOne(s => s.Device)
             .WithOne(d => d.Scout)
