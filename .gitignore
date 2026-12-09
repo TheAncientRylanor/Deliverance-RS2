@@ -58,11 +58,11 @@ $RECYCLE.BIN/
 
 ### VS Code
 # VSCode settings (keep shared configuration)
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.claude/
+**/.vscode/*
+!**/.vscode/tasks.json
+!**/.vscode/launch.json
+!**/.vscode/extensions.json
 
 # Local History for Visual Studio Code
 .history/
