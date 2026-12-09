@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:deliverance_desktop/models/chat_bot_message.dart';
+import 'package:deliverance_desktop/models/chat_bot_status.dart';
 import 'package:deliverance_desktop/models/conversation.dart';
 import 'package:deliverance_desktop/providers/base_provider.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +15,16 @@ class ChatBotProvider extends BaseProvider<ChatBotMessage> {
 
   Future<ChatBotMessage> sendMessage(ChatBotMessageInsertRequest request) =>
       insert(request);
+
+  Future<ChatBotStatusInfo> getStatus() async {
+    final response = await sendWithRetry(() async {
+      final uri = Uri.parse("${BaseProvider.baseUrl}$endpoint/Status");
+      return await http.get(uri, headers: createHeaders());
+    });
+    return ChatBotStatusInfo.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
 
   Future<List<Conversation>> getConversations() async {
     const pageSize = 50;

@@ -344,6 +344,7 @@ namespace Deliverance.Services
                     .Where(dr => deviceIds.Contains(dr.DeviceId)
                         && dr.OfficeReport!.Report!.UserUUID == ownerId
                         && dr.OfficeReport.ReportId != (reportId ?? 0)
+                        && dr.Outcome == null
                         && (dr.OfficeReport.Report.Status == nameof(UnseenReportState)
                             || dr.OfficeReport.Report.Status == nameof(SeenReportState)))
                     .Select(dr => new { DeviceName = dr.Device!.Name, dr.OfficeReport!.Report!.ReportName })

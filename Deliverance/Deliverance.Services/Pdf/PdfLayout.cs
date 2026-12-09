@@ -1,3 +1,4 @@
+using System.Globalization;
 using Deliverance.Services.ReportStateMachine;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -27,7 +28,7 @@ namespace Deliverance.Services.Pdf
 
             page.Footer().Row(row =>
             {
-                row.RelativeItem().Text($"Generated {generatedAt:yyyy-MM-dd HH:mm}").FontColor(Colors.Grey.Darken1);
+                row.RelativeItem().Text($"Generated {FormatDateTime(generatedAt)}").FontColor(Colors.Grey.Darken1);
                 row.RelativeItem().AlignRight().Text(text =>
                 {
                     text.Span("Page ");
@@ -97,7 +98,17 @@ namespace Deliverance.Services.Pdf
         public static IContainer BodyCell(IContainer container) =>
             container.BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4);
 
-        public static string FormatDate(DateTime? date) => date?.ToString("yyyy-MM-dd") ?? "-";
+        public static string FormatDate(DateTime? date) =>
+            date?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? "-";
+
+        public static string FormatDateTime(DateTime date) =>
+            date.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        public static string EnumLabel(Enum value)
+        {
+            var name = value.ToString();
+            return string.Concat(name.Select((c, i) => i > 0 && char.IsUpper(c) ? $" {char.ToLowerInvariant(c)}" : c.ToString()));
+        }
 
         public static string FormatDuration(TimeSpan duration) =>
             duration.TotalHours < 24

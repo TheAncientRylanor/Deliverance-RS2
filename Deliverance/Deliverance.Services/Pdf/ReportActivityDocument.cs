@@ -15,8 +15,8 @@ namespace Deliverance.Services.Pdf
         public static byte[] Generate(List<Report> reports, DateTime from, DateTime to,
             int? officeId, string? officeName, DisplayTimeZone displayTimeZone)
         {
-            var subtitle = $"{displayTimeZone.FromUtc(from):yyyy-MM-dd HH:mm} to {displayTimeZone.FromUtc(to):yyyy-MM-dd HH:mm}"
-                + $" · {officeName ?? "All offices"}";
+            var subtitle = $"{FormatDateTime(displayTimeZone.FromUtc(from))} to {FormatDateTime(displayTimeZone.FromUtc(to))}"
+                + $" | {officeName ?? "All offices"}";
 
             return Document.Create(document => document.Page(page =>
                 ComposePage(page, "Report activity", subtitle, displayTimeZone.Now,
@@ -56,6 +56,11 @@ namespace Deliverance.Services.Pdf
                     ("Cleared", cleared.Count),
                 ]));
 
+                if (cleared.Count > 0)
+                {
+                    col.Section("Cleared reports by outcome", c => BarTable(c, CountByEnum(cleared, r => r.Outcome)));
+                }
+
                 col.Section("By severity", c => BarTable(c, CountByEnum(reports, r => r.Severity)));
 
                 col.Section("By issue type", c => BarTable(c, CountByEnum(reports, r => r.IssueType)));
@@ -82,7 +87,7 @@ namespace Deliverance.Services.Pdf
             where TEnum : struct, Enum
         {
             var counts = Enum.GetValues<TEnum>()
-                .Select(value => (value.ToString(), reports.Count(r => selector(r)?.Equals(value) == true)))
+                .Select(value => (EnumLabel(value), reports.Count(r => selector(r)?.Equals(value) == true)))
                 .ToList();
             var notSet = reports.Count(r => selector(r) == null);
             if (notSet > 0) counts.Add(("Not set", notSet));
