@@ -17,7 +17,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using RabbitMQ.Client;
 using Scalar.AspNetCore;
 
 Env.NoClobber().TraversePath().Load();
@@ -69,6 +68,7 @@ builder.Services.AddScoped<SeenReportState>();
 builder.Services.AddScoped<ClearedReportState>();
 builder.Services.AddScoped<IOccurrenceService, OccurrenceService>();
 builder.Services.AddScoped<IExecutionCommandService, ExecutionCommandService>();
+builder.Services.AddScoped<IDeviceTypeService, DeviceTypeService>();
 builder.Services.AddScoped<IReportStatisticsService, ReportStatisticsService>();
 builder.Services.AddScoped<IDeviceRecommendationService, DeviceRecommendationService>();
 builder.Services.AddScoped<IScoutEnrollmentService, ScoutEnrollmentService>();
@@ -90,11 +90,8 @@ builder.Services.AddSingleton<IScoutConnectionTracker, ScoutConnectionTracker>()
 builder.Services.AddSingleton<INotificationNotifier, SignalRNotificationNotifier>();
 builder.Services.AddSignalR();
 
-builder.Services.AddSingleton<IConnection>(sp =>
-{
-    var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RabbitMQ");
-    return RabbitMqConnection.ConnectAsync(settings.RabbitMq, "Deliverance.WebAPI", logger).GetAwaiter().GetResult();
-});
+builder.Services.AddSingleton(sp => new RabbitMqConnectionProvider(settings.RabbitMq, "Deliverance.WebAPI",
+    sp.GetRequiredService<ILoggerFactory>().CreateLogger("RabbitMQ")));
 builder.Services.AddSingleton<OutgoingMessageQueue>();
 builder.Services.AddSingleton<IReportEventPublisher>(sp => sp.GetRequiredService<OutgoingMessageQueue>());
 builder.Services.AddSingleton<IEmailPublisher>(sp => sp.GetRequiredService<OutgoingMessageQueue>());
@@ -110,7 +107,6 @@ builder.Services.AddScoped<IValidator<ForgotPasswordRequest>, ForgotPasswordVali
 builder.Services.AddScoped<IValidator<ResetPasswordRequest>, ResetPasswordValidator>();
 builder.Services.AddScoped<IValidator<ContactsInsertRequest>, ContactsInsertValidator>();
 builder.Services.AddScoped<IValidator<ContactsUpdateRequest>, ContactsUpdateValidator>();
-builder.Services.AddScoped<IValidator<UserUpdateRequest>, UserUpdateValidator>();
 builder.Services.AddScoped<IValidator<DeviceInsertRequest>, DeviceInsertValidator>();
 builder.Services.AddScoped<IValidator<DeviceUpdateRequest>, DeviceUpdateValidator>();
 builder.Services.AddScoped<IValidator<OfficeInsertRequest>, OfficeInsertValidator>();
@@ -136,6 +132,10 @@ TypeAdapterConfig<DeviceReport, DeviceReportsResponse>.NewConfig()
 TypeAdapterConfig<ReportStatusChange, ReportStatusChangeResponse>.NewConfig()
     .Map(dest => dest.ChangedBy, src => src.ChangedByUser != null ? src.ChangedByUser.Username : null)
     .Map(dest => dest.DeviceName, src => src.Device != null ? src.Device.Name : null);
+TypeAdapterConfig<Device, DeviceReportSensitiveResponse>.NewConfig()
+    .Map(dest => dest.Type, src => src.DeviceType != null ? src.DeviceType.Name : null);
+TypeAdapterConfig<Device, DeviceResponse>.NewConfig()
+    .Map(dest => dest.Type, src => src.DeviceType != null ? src.DeviceType.Name : null);
 TypeAdapterConfig<Office, OfficeResponse>.NewConfig()
     .Ignore(dest => dest.Devices!)
     .AfterMapping((src, dest) => dest.Devices = src.Devices
@@ -249,6 +249,13 @@ using (var scope = app.Services.CreateScope())
     if (await dbContext.SeedTestDataAsync())
     {
         startupLogger.LogInformation("The database was empty, so test data was added.");
+    }
+    var seededImages = await dbContext.SeedProfileImagesAsync(
+        Path.Combine(AppContext.BaseDirectory, "SeedData", "ProfileImages"),
+        Path.Combine(app.Environment.ContentRootPath, "Uploads"));
+    if (seededImages > 0)
+    {
+        startupLogger.LogInformation("Added profile pictures for {Count} seeded user(s).", seededImages);
     }
 }
 

@@ -65,7 +65,7 @@ namespace Deliverance.Services
             var devices = await _dbContext.Devices
                 .AsNoTracking()
                 .Where(d => officeId == null || d.OfficeId == officeId)
-                .Select(d => new { d.Id, d.Name, d.OfficeName, d.Type })
+                .Select(d => new { d.Id, d.Name, OfficeName = d.Office!.Name, Type = d.DeviceType!.Name })
                 .ToListAsync();
 
             var reports = (await _dbContext.DeviceReports

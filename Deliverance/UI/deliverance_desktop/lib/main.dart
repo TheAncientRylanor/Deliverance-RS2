@@ -1,6 +1,7 @@
 import 'package:deliverance_desktop/providers/auth_provider.dart';
 import 'package:deliverance_desktop/providers/chat_bot_provider.dart';
 import 'package:deliverance_desktop/providers/device_provider.dart';
+import 'package:deliverance_desktop/providers/device_type_provider.dart';
 import 'package:deliverance_desktop/providers/execution_command_provider.dart';
 import 'package:deliverance_desktop/providers/notification_provider.dart';
 import 'package:deliverance_desktop/providers/occurrence_provider.dart';
@@ -42,6 +43,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ExecutionCommandProvider()),
         ChangeNotifierProvider(create: (_) => ScoutEnrollmentProvider()),
         ChangeNotifierProvider(create: (_) => DeviceProvider()),
+        ChangeNotifierProvider(create: (_) => DeviceTypeProvider()),
         ChangeNotifierProvider(create: (_) => ScoutCommandProvider()),
         ChangeNotifierProvider(create: (_) => ChatBotProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()),

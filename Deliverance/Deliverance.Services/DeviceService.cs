@@ -88,16 +88,17 @@ namespace Deliverance.Services
             var isAdmin = await _dbContext.Users.AnyAsync(u => u.UUID == userId && u.RoleId == RoleEnum.Admin);
             EnsureAdmin(isAdmin, "Only admins can add devices.");
             await _insertValidator.ValidateAndThrowAsync(request);
-            if (string.IsNullOrWhiteSpace(request.OfficeName))
+            if (request.OfficeId is not int officeId)
             {
-                throw FieldRules.FieldError(nameof(DeviceInsertRequest.OfficeName), "Choose the office the device is in");
+                throw FieldRules.FieldError(nameof(DeviceInsertRequest.OfficeId), "Choose the office the device is in");
             }
-            var office = await FindOfficeOrThrowAsync(request.OfficeName);
+            var office = await FindOfficeOrThrowAsync(officeId);
+            var deviceType = await FindDeviceTypeOrThrowAsync(request.DeviceTypeId);
             var enrollments = await _scoutEnrollmentService.GetClaimedForLinkingAsync([request.EnrollmentId], userId);
 
             var device = MapInsertRequestToEntity(request);
             device.OfficeId = office.Id;
-            device.OfficeName = office.Name;
+            device.DeviceType = deviceType;
             device.CreatedAt = DateTime.UtcNow;
             if (request.EnrollmentId is int enrollmentId)
             {
@@ -116,17 +117,18 @@ namespace Deliverance.Services
             var device = await _dbContext.Devices.Include(d => d.Scout).FirstOrDefaultAsync(d => d.Id == id)
                 ?? throw new NotFoundException($"Device with id {id} was not found.");
 
-            var office = string.IsNullOrWhiteSpace(request.OfficeName)
-                ? null
-                : await FindOfficeOrThrowAsync(request.OfficeName);
+            var office = request.OfficeId is int officeId
+                ? await FindOfficeOrThrowAsync(officeId)
+                : null;
             if (office != null && office.Id != device.OfficeId)
             {
                 await EnsureNotInReportsAsync(device, "moved to another office");
             }
+            var deviceType = await FindDeviceTypeOrThrowAsync(request.DeviceTypeId);
             var enrollments = await _scoutEnrollmentService.GetClaimedForLinkingAsync([request.EnrollmentId], userId);
 
             device.Name = request.Name;
-            device.IconName = request.IconName;
+            device.DeviceType = deviceType;
             device.IpAddress = request.IpAddress;
             device.MacAddress = request.MacAddress;
             device.Manufacturer = request.Manufacturer;
@@ -134,12 +136,10 @@ namespace Deliverance.Services
             device.VlanID = request.VlanID;
             device.PositionX = request.PositionX;
             device.PositionY = request.PositionY;
-            device.Type = request.Type;
             device.OS = request.OS;
             if (office != null)
             {
                 device.OfficeId = office.Id;
-                device.OfficeName = office.Name;
             }
             if (request.EnrollmentId is int enrollmentId)
             {
@@ -163,11 +163,16 @@ namespace Deliverance.Services
             await _dbContext.SaveChangesAsync();
         }
 
-        private async Task<Office> FindOfficeOrThrowAsync(string officeName)
+        private async Task<DeviceType> FindDeviceTypeOrThrowAsync(int deviceTypeId)
         {
-            var trimmed = officeName.Trim();
-            return await _dbContext.Offices.FirstOrDefaultAsync(o => o.Name == trimmed)
-                ?? throw FieldRules.FieldError(nameof(DeviceInsertRequest.OfficeName), $"There is no office named {trimmed}");
+            return await _dbContext.DeviceTypes.FirstOrDefaultAsync(t => t.Id == deviceTypeId)
+                ?? throw FieldRules.FieldError(nameof(DeviceInsertRequest.DeviceTypeId), "That device type no longer exists. Reload and choose again.");
+        }
+
+        private async Task<Office> FindOfficeOrThrowAsync(int officeId)
+        {
+            return await _dbContext.Offices.FirstOrDefaultAsync(o => o.Id == officeId)
+                ?? throw FieldRules.FieldError(nameof(DeviceInsertRequest.OfficeId), "That office no longer exists. Reload the offices and choose again.");
         }
 
         private async Task EnsureNotInReportsAsync(Device device, string action)

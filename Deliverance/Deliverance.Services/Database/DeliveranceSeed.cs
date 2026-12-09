@@ -11,7 +11,23 @@ namespace Deliverance.Services.Database
             SeedUsers(modelBuilder);
             SeedOccurrences(modelBuilder);
             SeedExecutionCommands(modelBuilder);
+            SeedDeviceTypes(modelBuilder);
         }
+        public static readonly Guid MobileUserId = Guid.Parse("01a0052b-e3cb-705b-8a0c-ddabfee50ed7");
+        public static readonly Guid DesktopAdminId = Guid.Parse("01a0052b-e4b5-766a-b7c6-d601dbfaef87");
+
+        private void SeedDeviceTypes(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<DeviceType>().HasData(
+                new DeviceType { Id = 1, Name = "Computer" },
+                new DeviceType { Id = 2, Name = "Laptop" },
+                new DeviceType { Id = 3, Name = "Server" },
+                new DeviceType { Id = 4, Name = "Switch" },
+                new DeviceType { Id = 5, Name = "Router" },
+                new DeviceType { Id = 6, Name = "Projector" }
+            );
+        }
+
         private void SeedRoles(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<Role>().HasData(
@@ -37,7 +53,7 @@ namespace Deliverance.Services.Database
             modelBuilder.Entity<User>().HasData(
                 new
                 {
-                    UUID = Guid.Parse("01a0052b-e3cb-705b-8a0c-ddabfee50ed7"),
+                    UUID = MobileUserId,
                     RoleId = RoleEnum.User,
                     Username = "mobile",
                     FirstName = "Mobile",
@@ -50,7 +66,7 @@ namespace Deliverance.Services.Database
                 new
                 {
 
-                    UUID = Guid.Parse("01a0052b-e4b5-766a-b7c6-d601dbfaef87"),
+                    UUID = DesktopAdminId,
                     RoleId = RoleEnum.Admin,
                     Username = "desktop",
                     FirstName = "Desktop",

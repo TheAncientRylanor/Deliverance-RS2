@@ -5,14 +5,14 @@ namespace Deliverance.Services.Messaging
 {
     public sealed class RabbitMqMessageSender : IAsyncDisposable
     {
-        private readonly IConnection _connection;
+        private readonly RabbitMqConnectionProvider _connectionProvider;
         private readonly ILogger<RabbitMqMessageSender> _logger;
         private readonly SemaphoreSlim _channelLock = new(1, 1);
         private IChannel? _channel;
 
-        public RabbitMqMessageSender(IConnection connection, ILogger<RabbitMqMessageSender> logger)
+        public RabbitMqMessageSender(RabbitMqConnectionProvider connectionProvider, ILogger<RabbitMqMessageSender> logger)
         {
-            _connection = connection;
+            _connectionProvider = connectionProvider;
             _logger = logger;
         }
 
@@ -51,7 +51,8 @@ namespace Deliverance.Services.Messaging
                     {
                         await _channel.DisposeAsync();
                     }
-                    _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
+                    var connection = await _connectionProvider.GetConnectionAsync(cancellationToken);
+                    _channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
                     await RabbitMqTopology.DeclareReportEventsAsync(_channel, cancellationToken);
                     await RabbitMqTopology.DeclareEmailAsync(_channel, cancellationToken);
                 }

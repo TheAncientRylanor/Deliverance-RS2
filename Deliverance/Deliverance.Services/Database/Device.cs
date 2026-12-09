@@ -14,15 +14,13 @@ public class Device
     public string Name { get; set; } = string.Empty;
 
     [Required]
-    public string OfficeName { get; set; } = string.Empty;
-    [Required]
     public int OfficeId { get; set; }
 
     public double PositionX { get; set; }
     public double PositionY { get; set; }
-    public string IconName { get; set; } = string.Empty;
 
-    public string? Type { get; set; }
+    [Required]
+    public int DeviceTypeId { get; set; }
 
     public string? IpAddress { get; set; }
 
@@ -39,6 +37,9 @@ public class Device
 
     [ForeignKey("OfficeId")]
     public Office? Office { get; set; }
+
+    [ForeignKey("DeviceTypeId")]
+    public DeviceType? DeviceType { get; set; }
 
 
     public Scout? Scout { get; set; }

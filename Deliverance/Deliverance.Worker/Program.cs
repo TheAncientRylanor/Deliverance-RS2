@@ -4,7 +4,6 @@ using Deliverance.Services.Messaging;
 using Deliverance.Worker;
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
-using RabbitMQ.Client;
 
 Env.NoClobber().TraversePath().Load();
 var builder = Host.CreateApplicationBuilder(args);
@@ -13,11 +12,8 @@ var rabbitMqSettings = RabbitMqSettings.Load(builder.Configuration);
 var smtpSettings = SmtpSettings.Load(builder.Configuration);
 
 builder.Services.AddDbContext<DeliveranceDbContext>(options => options.UseSqlServer(connectionString));
-builder.Services.AddSingleton<IConnection>(sp =>
-{
-    var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RabbitMQ");
-    return RabbitMqConnection.ConnectAsync(rabbitMqSettings, "Deliverance.Worker", logger).GetAwaiter().GetResult();
-});
+builder.Services.AddSingleton(sp => new RabbitMqConnectionProvider(rabbitMqSettings, "Deliverance.Worker",
+    sp.GetRequiredService<ILoggerFactory>().CreateLogger("RabbitMQ")));
 builder.Services.AddSingleton(smtpSettings);
 builder.Services.AddHostedService<ReportStatisticsConsumer>();
 builder.Services.AddHostedService<EmailConsumer>();

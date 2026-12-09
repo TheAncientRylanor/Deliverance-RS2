@@ -138,6 +138,7 @@ namespace Deliverance.Services.Database
             rnd.Shuffle(profiles);
 
             var devicesPerOffice = profiles.Length / TestOfficeNames.Length;
+            var deviceTypeIds = await DeviceTypes.ToDictionaryAsync(t => t.Name, t => t.Id);
             var offices = new List<Office>();
             var reports = new List<Report>();
             var seededDevices = new List<SeededTestDevice>();
@@ -155,7 +156,7 @@ namespace Deliverance.Services.Database
                 for (var d = 0; d < devicesPerOffice; d++)
                 {
                     var index = o * devicesPerOffice + d;
-                    var device = CreateTestDevice(office, o, d, index, rnd, now);
+                    var device = CreateTestDevice(office, o, d, index, rnd, now, deviceTypeIds);
                     office.Devices.Add(device);
 
                     if (index % 4 != 3)
@@ -205,7 +206,8 @@ namespace Deliverance.Services.Database
             return true;
         }
 
-        private static Device CreateTestDevice(Office office, int officeIndex, int deviceIndex, int index, Random rnd, DateTime now)
+        private static Device CreateTestDevice(Office office, int officeIndex, int deviceIndex, int index, Random rnd, DateTime now,
+            IReadOnlyDictionary<string, int> deviceTypeIds)
         {
             string[] types = ["Computer", "Computer", "Laptop", "Laptop", "Server"];
             string[] systems = ["Windows 11", "Windows 11", "Windows 10"];
@@ -215,12 +217,10 @@ namespace Deliverance.Services.Database
             return new Device
             {
                 Name = $"{type} {index + 1:D2}",
-                OfficeName = office.Name,
                 CreatedAt = now.AddDays(-400),
                 PositionX = 0.15 + 0.23 * (deviceIndex % 4),
                 PositionY = 0.2 + 0.3 * (deviceIndex / 4),
-                IconName = type.ToLower(),
-                Type = type,
+                DeviceTypeId = deviceTypeIds[type],
                 IpAddress = $"10.0.{officeIndex + 1}.{deviceIndex + 10}",
                 MacAddress = $"02:00:00:00:{officeIndex + 1:X2}:{deviceIndex + 10:X2}",
                 SubnetMask = "255.255.255.0",

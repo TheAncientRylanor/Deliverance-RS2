@@ -160,9 +160,7 @@ namespace Deliverance.Services
             var createdAt = DateTime.UtcNow;
             entity.Devices = request.Devices?.Select(x => new Device
             {
-                OfficeName = entity.Name,
                 CreatedAt = createdAt,
-                IconName = x.IconName,
                 IpAddress = x.IpAddress,
                 MacAddress = x.MacAddress,
                 Manufacturer = x.Manufacturer,
@@ -170,7 +168,7 @@ namespace Deliverance.Services
                 VlanID = x.VlanID,
                 PositionX = x.PositionX,
                 PositionY = x.PositionY,
-                Type = x.Type,
+                DeviceTypeId = x.DeviceTypeId,
                 OS = x.OS,
                 Name = x.Name,
             }).ToList() ?? new List<Device>();
@@ -182,6 +180,7 @@ namespace Deliverance.Services
             EnsureAdmin(isAdmin);
             await _insertValidator.ValidateAndThrowAsync(request);
             await EnsureNameIsFreeAsync(request.Name);
+            await LoadDeviceTypesOrThrowAsync(request.Devices?.Select(d => d.DeviceTypeId));
             var enrollments = await _scoutEnrollmentService.GetClaimedForLinkingAsync(
                 request.Devices?.Select(d => d.EnrollmentId) ?? [], userId);
 
@@ -204,6 +203,17 @@ namespace Deliverance.Services
             if (enrollmentId is int id)
             {
                 _scoutEnrollmentService.AttachToDevice(enrollments[id], device);
+            }
+        }
+
+        private async Task LoadDeviceTypesOrThrowAsync(IEnumerable<int>? deviceTypeIds)
+        {
+            var ids = deviceTypeIds?.Distinct().ToList() ?? [];
+            var found = await _dbContext.DeviceTypes.Where(t => ids.Contains(t.Id)).ToListAsync();
+            if (found.Count != ids.Count)
+            {
+                throw FieldRules.FieldError("Devices",
+                    "One of the device types no longer exists. Reload the office and choose again.");
             }
         }
 
@@ -234,6 +244,7 @@ namespace Deliverance.Services
                 throw new NotFoundException($"Office with id {id} was not found.");
             }
             await EnsureRemovedDevicesHaveNoReportsAsync(entity, request);
+            await LoadDeviceTypesOrThrowAsync(request.Devices?.Select(d => d.DeviceTypeId));
             var enrollments = await _scoutEnrollmentService.GetClaimedForLinkingAsync(
                 request.Devices?.Select(d => d.EnrollmentId) ?? [], userId);
 
@@ -313,9 +324,7 @@ namespace Deliverance.Services
                     var device = new Device
                     {
                         OfficeId = entity.Id,
-                        OfficeName = entity.Name,
                         CreatedAt = DateTime.UtcNow,
-                        IconName = deviceRequest.IconName,
                         IpAddress = deviceRequest.IpAddress,
                         MacAddress = deviceRequest.MacAddress,
                         Manufacturer = deviceRequest.Manufacturer,
@@ -323,7 +332,7 @@ namespace Deliverance.Services
                         VlanID = deviceRequest.VlanID,
                         PositionX = deviceRequest.PositionX,
                         PositionY = deviceRequest.PositionY,
-                        Type = deviceRequest.Type,
+                        DeviceTypeId = deviceRequest.DeviceTypeId,
                         OS = deviceRequest.OS,
                         Name = deviceRequest.Name,
                     };
@@ -333,8 +342,6 @@ namespace Deliverance.Services
                 (existingDevice, deviceRequest) =>
                 {
                     AttachEnrollment(existingDevice, deviceRequest.EnrollmentId, enrollments);
-                    existingDevice.OfficeName = entity.Name;
-                    existingDevice.IconName = deviceRequest.IconName;
                     existingDevice.IpAddress = deviceRequest.IpAddress;
                     existingDevice.MacAddress = deviceRequest.MacAddress;
                     existingDevice.Manufacturer = deviceRequest.Manufacturer;
@@ -342,7 +349,7 @@ namespace Deliverance.Services
                     existingDevice.VlanID = deviceRequest.VlanID;
                     existingDevice.PositionX = deviceRequest.PositionX;
                     existingDevice.PositionY = deviceRequest.PositionY;
-                    existingDevice.Type = deviceRequest.Type;
+                    existingDevice.DeviceTypeId = deviceRequest.DeviceTypeId;
                     existingDevice.OS = deviceRequest.OS;
                     existingDevice.Name = deviceRequest.Name;
                 }

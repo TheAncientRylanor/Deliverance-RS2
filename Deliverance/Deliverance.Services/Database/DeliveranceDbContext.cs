@@ -20,7 +20,6 @@ namespace Deliverance.Services.Database
         public DbSet<Role> Roles { get; set; }
         public DbSet<Office> Offices { get; set; }
         public DbSet<OfficeReport> OfficeReports { get; set; }
-        public DbSet<ReportQuestion> ReportQuestions { get; set; }
         public DbSet<Occurrence> Occurrences { get; set; }
         public DbSet<ReportOccurrence> ReportOccurrences { get; set; }
         public DbSet<Scout> Scouts { get; set; }
@@ -29,6 +28,7 @@ namespace Deliverance.Services.Database
         public DbSet<RefreshTokens> RefreshTokens { get; set; }
         public DbSet<ReportStatistics> ReportStatistics { get; set; }
         public DbSet<ExecutionCommand> ExecutionCommands { get; set; }
+        public DbSet<DeviceType> DeviceTypes { get; set; }
         public DbSet<ScoutEnrollment> ScoutEnrollments { get; set; }
         public DbSet<ScoutCommand> ScoutCommands { get; set; }
         public DbSet<Conversation> Conversations { get; set; }
