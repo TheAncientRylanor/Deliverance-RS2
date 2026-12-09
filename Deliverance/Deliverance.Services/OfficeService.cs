@@ -81,13 +81,15 @@ namespace Deliverance.Services
                 {
                     DeviceId = g.Key,
                     TimesReported = g.Count(),
-                    HasOwnOpenReport = g.Any(dr => dr.OfficeReport!.Report!.Status == nameof(StatusEnum.UnseenReportState)
-                        || dr.OfficeReport.Report.Status == nameof(StatusEnum.SeenReportState)),
+                    HasOwnOpenReport = g.Any(dr => dr.Outcome == null
+                        && (dr.OfficeReport!.Report!.Status == nameof(StatusEnum.UnseenReportState)
+                            || dr.OfficeReport.Report.Status == nameof(StatusEnum.SeenReportState))),
                 })
                 .ToDictionaryAsync(x => x.DeviceId);
 
             var openDeviceIds = (await _dbContext.DeviceReports
                 .Where(dr => deviceIds.Contains(dr.DeviceId)
+                    && dr.Outcome == null
                     && (dr.OfficeReport!.Report!.Status == nameof(StatusEnum.UnseenReportState)
                         || dr.OfficeReport.Report.Status == nameof(StatusEnum.SeenReportState)))
                 .Select(dr => dr.DeviceId)

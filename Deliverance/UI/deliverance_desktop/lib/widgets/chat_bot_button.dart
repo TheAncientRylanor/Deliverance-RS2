@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:deliverance_desktop/models/chat_bot_message.dart';
+import 'package:deliverance_desktop/models/chat_bot_status.dart';
 import 'package:deliverance_desktop/models/conversation.dart';
 import 'package:deliverance_desktop/providers/chat_bot_provider.dart';
 import 'package:deliverance_desktop/utils/api_client_exception.dart';
@@ -30,9 +33,17 @@ class _ChatBotButtonState extends State<ChatBotButton> {
   bool _isLoadingMore = false;
   bool _hasMore = false;
 
+  static const _statusRefresh = Duration(seconds: 5);
+  static const _readyStatusRefresh = Duration(seconds: 10);
+  ChatBotStatusInfo? _status;
+  Timer? _statusTimer;
+  bool _isCheckingStatus = false;
+
   bool get _isOpeningConversation => _isLoadingMore && _chatBotList.isEmpty;
 
-  bool get _canSend => !_isSending && !_isOpeningConversation;
+  bool get _isReady => _status?.isReady == true;
+
+  bool get _canSend => _isReady && !_isSending && !_isOpeningConversation;
 
   @override
   void initState() {
@@ -43,6 +54,7 @@ class _ChatBotButtonState extends State<ChatBotButton> {
 
   @override
   void dispose() {
+    _statusTimer?.cancel();
     _chatBotMessageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -53,10 +65,43 @@ class _ChatBotButtonState extends State<ChatBotButton> {
       _isOpen = !_isOpen;
     });
     if (_isOpen) {
+      _checkStatus();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadMoreIfNeeded();
       });
+    } else {
+      _statusTimer?.cancel();
     }
+  }
+
+  Future<void> _checkStatus() async {
+    if (_isCheckingStatus) return;
+    _isCheckingStatus = true;
+    _statusTimer?.cancel();
+    ChatBotStatusInfo status;
+    try {
+      status = await _chatBotProvider.getStatus();
+    } on ApiClientException catch (e) {
+      status = ChatBotStatusInfo(
+        status: ChatBotStatus.starting,
+        message: e.message,
+      );
+    } catch (_) {
+      status = const ChatBotStatusInfo(
+        status: ChatBotStatus.starting,
+        message: "Can't reach the server right now. Trying again...",
+      );
+    } finally {
+      _isCheckingStatus = false;
+    }
+    if (!mounted) return;
+    setState(() => _status = status);
+    _statusTimer?.cancel();
+    if (!_isOpen) return;
+    _statusTimer = Timer(
+      status.isReady ? _readyStatusRefresh : _statusRefresh,
+      _checkStatus,
+    );
   }
 
   void _loadMoreIfNeeded() {
@@ -202,6 +247,7 @@ class _ChatBotButtonState extends State<ChatBotButton> {
       });
       _chatBotMessageController.text = text;
       alertBox(context, "Error", e.message, mode: AlertBoxMode.ok);
+      _checkStatus();
     } finally {
       if (mounted) {
         setState(() {
@@ -282,6 +328,7 @@ class _ChatBotButtonState extends State<ChatBotButton> {
                 Column(
                   children: [
                     Expanded(child: _buildMessageList(panelSize)),
+                    if (!_isReady) _buildStatusBanner(),
                     Padding(
                       padding: const EdgeInsets.all(12),
                       child: CustomTextField(
@@ -311,6 +358,40 @@ class _ChatBotButtonState extends State<ChatBotButton> {
                     child: _buildConversationList(),
                   ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusBanner() {
+    final theme = Theme.of(context);
+    final status = _status;
+    final isMissing = status?.status == ChatBotStatus.modelMissing;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.primary),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          if (isMissing)
+            Icon(Icons.error_outline, color: theme.colorScheme.primary)
+          else
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          Expanded(
+            child: Text(
+              status?.message ?? "Checking whether the assistant is ready...",
+              style: theme.textTheme.labelMedium,
             ),
           ),
         ],

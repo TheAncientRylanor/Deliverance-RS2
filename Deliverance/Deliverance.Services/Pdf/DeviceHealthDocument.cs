@@ -11,23 +11,25 @@ namespace Deliverance.Services.Pdf
 
     internal record DeviceLogLine(DateTime Date, string? Text);
 
+    internal record DeviceLogBlock(string Device, List<DeviceLogLine> Logs);
+
     internal static class DeviceHealthDocument
     {
         public const float NeedsFixThreshold = 0.5f;
 
-        public static byte[] Generate(List<DeviceHealthRow> rows, Dictionary<string, List<DeviceLogLine>> topDeviceLogs,
-            string? officeName, DateTime generatedAt)
+        public static byte[] Generate(List<DeviceHealthRow> rows, List<DeviceLogBlock> topDeviceLogs,
+            string? officeName, DateTime generatedAt, bool hasRiskModel)
         {
             var subtitle = officeName ?? "All offices";
 
             return Document.Create(document => document.Page(page =>
                 ComposePage(page, "Device health", subtitle, generatedAt,
-                    content => ComposeContent(content, rows, topDeviceLogs), landscape: true)))
+                    content => ComposeContent(content, rows, topDeviceLogs, hasRiskModel), landscape: true)))
                 .GeneratePdf();
         }
 
         private static void ComposeContent(IContainer container, List<DeviceHealthRow> rows,
-            Dictionary<string, List<DeviceLogLine>> topDeviceLogs)
+            List<DeviceLogBlock> topDeviceLogs, bool hasRiskModel)
         {
             container.Column(col =>
             {
@@ -46,7 +48,11 @@ namespace Deliverance.Services.Pdf
 
                 col.Section("Devices by risk", c => c.Column(section =>
                 {
-                    section.Item().Text("Risk is the recommendation model's chance that the device gets a fault reported in the next 14 days.")
+                    section.Item().Text(hasRiskModel
+                            ? "Risk is the recommendation model's chance that the device gets a fault reported in the next 14 days."
+                            : "Risk isn't shown because the recommendation model hasn't been trained yet. It needs more report history.")
+                        .FontColor(Colors.Grey.Darken2);
+                    section.Item().Text("Open counts the device's sent reports that are not cleared and have no outcome yet. Last fix is the last time the device was marked as resolved.")
                         .FontColor(Colors.Grey.Darken2);
                     section.Item().PaddingTop(4).Element(t => ComposeDeviceTable(t, rows));
                 }));
@@ -66,7 +72,7 @@ namespace Deliverance.Services.Pdf
                                 }
                                 foreach (var log in logs)
                                 {
-                                    block.Item().Text($"{log.Date:yyyy-MM-dd HH:mm}  {log.Text}");
+                                    block.Item().Text($"{FormatDateTime(log.Date)}  {log.Text}");
                                 }
                             });
                         }
